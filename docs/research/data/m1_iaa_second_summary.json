@@ -1,0 +1,251 @@
+{
+ "judges": {
+  "j1_deepseek_t0": {
+   "provider": "deepseek",
+   "temp": 0.0,
+   "vs_human": {
+    "agree": 25,
+    "n": 30,
+    "po": 0.8333,
+    "kappa": 0.7887
+   },
+   "vs_prior_ai": {
+    "agree": 24,
+    "n": 30,
+    "po": 0.8,
+    "kappa": 0.7503
+   }
+  },
+  "j2_deepseek_t07": {
+   "provider": "deepseek",
+   "temp": 0.7,
+   "vs_human": {
+    "agree": 25,
+    "n": 30,
+    "po": 0.8333,
+    "kappa": 0.7893
+   },
+   "vs_prior_ai": {
+    "agree": 25,
+    "n": 30,
+    "po": 0.8333,
+    "kappa": 0.7914
+   }
+  },
+  "j3_deepseek_t10": {
+   "provider": "deepseek",
+   "temp": 1.0,
+   "vs_human": {
+    "agree": 25,
+    "n": 30,
+    "po": 0.8333,
+    "kappa": 0.7899
+   },
+   "vs_prior_ai": {
+    "agree": 23,
+    "n": 30,
+    "po": 0.7667,
+    "kappa": 0.7103
+   }
+  },
+  "j4_qwen_t0": {
+   "provider": "qwen",
+   "temp": 0.0,
+   "vs_human": {
+    "agree": 26,
+    "n": 30,
+    "po": 0.8667,
+    "kappa": 0.8315
+   },
+   "vs_prior_ai": {
+    "agree": 26,
+    "n": 30,
+    "po": 0.8667,
+    "kappa": 0.8324
+   }
+  },
+  "j5_qwen_t07": {
+   "provider": "qwen",
+   "temp": 0.7,
+   "vs_human": {
+    "agree": 27,
+    "n": 30,
+    "po": 0.9,
+    "kappa": 0.8745
+   },
+   "vs_prior_ai": {
+    "agree": 25,
+    "n": 30,
+    "po": 0.8333,
+    "kappa": 0.7934
+   }
+  }
+ },
+ "majority": {
+  "agree": 25,
+  "n": 30,
+  "kappa": 0.7887,
+  "labels": {
+   "1": "UNK",
+   "2": "CMP",
+   "3": "CMP",
+   "4": "CMP",
+   "5": "CMP",
+   "6": "PRS",
+   "7": "CMP",
+   "8": "CMP",
+   "9": "CMP",
+   "10": "UNK",
+   "11": "MTH",
+   "12": "NOV",
+   "13": "UNK",
+   "14": "UNK",
+   "15": "PRS",
+   "16": "PRS",
+   "17": "MTH",
+   "18": "PRS",
+   "19": "MTH",
+   "20": "PRS",
+   "21": "PRS",
+   "22": "CMP",
+   "23": "UNK",
+   "24": "UNK",
+   "25": "PRS",
+   "26": "MTH",
+   "27": "PRS",
+   "28": "NOV",
+   "29": "PRS",
+   "30": "NOV"
+  }
+ },
+ "fleiss": {
+  "kappa": 0.9166,
+  "all_five_agree": 26
+ },
+ "adjudication": {
+  "2": {
+   "human": "OVC",
+   "ai": "CMP",
+   "A": "OVC",
+   "B": "CMP",
+   "choices": [
+    "甲",
+    "甲",
+    "甲",
+    "甲",
+    "甲"
+   ],
+   "counts": {
+    "甲": 5
+   },
+   "labels": [
+    "OVC",
+    "OVC",
+    "OVC",
+    "OVC",
+    "OVC"
+   ],
+   "majority_label": "OVC"
+  },
+  "20": {
+   "human": "UNK",
+   "ai": "MTH",
+   "A": "MTH",
+   "B": "UNK",
+   "choices": [
+    "甲",
+    "甲",
+    "甲",
+    "乙",
+    "乙"
+   ],
+   "counts": {
+    "甲": 3,
+    "乙": 2
+   },
+   "labels": [
+    "MTH",
+    "MTH",
+    "MTH",
+    "UNK",
+    "UNK"
+   ],
+   "majority_label": "MTH"
+  },
+  "21": {
+   "human": "PRS",
+   "ai": "OVC",
+   "A": "PRS",
+   "B": "OVC",
+   "choices": [
+    "甲",
+    "甲",
+    "平",
+    "甲",
+    "甲"
+   ],
+   "counts": {
+    "甲": 4,
+    "平": 1
+   },
+   "labels": [
+    "PRS",
+    "PRS",
+    "平",
+    "PRS",
+    "PRS"
+   ],
+   "majority_label": "PRS"
+  },
+  "22": {
+   "human": "PRS",
+   "ai": "MTH",
+   "A": "MTH",
+   "B": "PRS",
+   "choices": [
+    "平",
+    "平",
+    "平",
+    "甲",
+    "甲"
+   ],
+   "counts": {
+    "平": 3,
+    "甲": 2
+   },
+   "labels": [
+    "平",
+    "平",
+    "平",
+    "MTH",
+    "MTH"
+   ],
+   "majority_label": "平"
+  },
+  "23": {
+   "human": "UNK",
+   "ai": "NOV",
+   "A": "UNK",
+   "B": "NOV",
+   "choices": [
+    "乙",
+    "乙",
+    "乙",
+    "甲",
+    "甲"
+   ],
+   "counts": {
+    "乙": 3,
+    "甲": 2
+   },
+   "labels": [
+    "NOV",
+    "NOV",
+    "NOV",
+    "UNK",
+    "UNK"
+   ],
+   "majority_label": "NOV"
+  }
+ }
+}
