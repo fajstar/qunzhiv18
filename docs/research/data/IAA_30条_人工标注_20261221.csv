@@ -1,0 +1,31 @@
+﻿序号,英文原句,先前AI标注,人工标注,原系统标签,是否一致
+1,The paper compares their proposed weight initialization with Xavier weight initialization for FCNN with tanh activation.,UNK,UNK,CMP,是
+2,"While this comparison is relevant, it is insufficient to establish the superiority of the proposed methods.",CMP,OVC,CMP,否
+3,"Additionally, a more detailed analysis of the trade-offs between tightness of the bounds and computational cost compared to other relaxation-based methods would be beneficial.",CMP,CMP,CMP,是
+4,"However, if images are tken as examples, then more convincing and complete comparison on image completion should be givne with more involved problems than weakly inpainted images.",CMP,CMP,CMP,是
+5,The article lacks a detailed comparison and analysis of these works.,CMP,CMP,CMP,是
+6,"In Table 4, why is one comparison against TENT while the other against TTT?",CMP,CMP,CMP,是
+7,"Although the Llama 2 Technical Report is cited in the Related Work section, there is no comparative discussion with Llama 2 or other similar works in Section 3.2.",CMP,CMP,CMP,是
+8,"The ""CAT Pruning"" paper does not acknowledge or compare its approach to this architectural shift towards latent space diffusion using VQVAEs, which constitutes a notable weakness.",CMP,CMP,CMP,是
+9,The omission of these comparisons makes it challenging to fully assess the strength and generalizability of the proposed iLLaMA model.,CMP,CMP,CMP,是
+10,"* **Section 2: Related Work** (almost verbatim content copy of the same sections and paragraphs), some particular examples:",UNK,UNK,CMP,是
+11,"* The method is based on some assumptions and oversimplification, such as the latent variables have a Gaussian distribution.",MTH,MTH,MTH,是
+12,"I would appreciate a bit more clarity on what is novel about the first part of the contributions (i.e., the proof that networks reach feature-averaging solutions).",NOV,NOV,MTH,是
+13,- The main motivation of this work is existing adversarial contrastive learning works don't guarantee that the generated adversarial examples are cross the decision boundary.,UNK,UNK,MTH,是
+14,"The paper proves that, with the appropriate scaling of $\beta$, the trained network remains in this ball, and thus the generalization bound holds for the trained network.",UNK,UNK,MTH,是
+15,"Furthermore, they do not utilize (at least I did not notice) the definitions of IWL(M) and ICL(M) in their paper.",MTH,MTH,MTH,是
+16,"The notation is not immediately intuitive, and the lack of clear definitions for each term within the equations makes them hard to follow.",PRS,PRS,MTH,是
+17,"Furthermore, the paper does not provide a clear definition of what constitutes a 'stable' run, making it hard to interpret the claims of stability for the majority of the runs.",MTH,MTH,MTH,是
+18,* The writing needs to be polished; the paper is full of tedious definitions and theorems that are not helpful for readers to understand the main argument.,PRS,PRS,MTH,是
+19,A more precise definition and theoretical justification for convergence would be valuable.,MTH,MTH,MTH,是
+20,"For example, in the proof of Lemma B.1, $q=q(X)$ in your $\mathbb{P}_x(\cdot)$",MTH,UNK,MTH,否
+21,- Many of the claims listed as main contributions are in the appendix.,OVC,PRS,NOV,否
+22,"- Though contributions in this section are valuable, there is an absence of discussion resolving possible metrics and identifying which are best to use in practice.",MTH,PRS,NOV,否
+23,"The proposed method shares certain similarity with GRAN, while being novel for adapting diffusion process inside.",NOV,UNK,NOV,否
+24,(2) The idea of using synthetic data for active learning is very interesting and is novel based on my knowledge.,UNK,UNK,NOV,是
+25,"(c) The motivation and application of the new forgetting metric in FL are not clearly explained, making it difficult to fully understand this contribution’s impact.",PRS,PRS,NOV,是
+26,- **Practical Contribution**: The lack of computational complexity analysis raises concerns about the method's scalability and practical applicability in large-scale RL tasks.,MTH,MTH,NOV,是
+27,"In the introduction, the sentence ""it proves that...."" for the 3rd contribution is not complete.",PRS,PRS,NOV,是
+28,The conclusion that graph heuristics can outperform GNN in link prediction is not a new contribution.,NOV,NOV,NOV,是
+29,"Furthermore, the key contribution of the multi-view extension only has a couple of short paragraphs without many details.",PRS,PRS,NOV,是
+30,The major concern is the limited contribution of this paper.,NOV,NOV,NOV,是

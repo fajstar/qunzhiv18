@@ -37,8 +37,8 @@
 
 | 资产 | 数量 |
 |---|---|
-| **论文库** | **904,313 篇**（arXiv / ACL / OpenReview / 顶会） |
-| **有全文** | **363,945 篇（40.2%）** |
+| **论文库** | **908,971 篇**（arXiv / ACL / OpenReview / 顶会） |
+| **有全文** | **374,242 篇（41.2%）** |
 | **benchmark 分数** | **205,840 条**（Papers with Code 官方） |
 | **benchmark 数** | 7,432 个 |
 | **模型数** | 33,176 个 |
@@ -87,8 +87,8 @@
                │
 ┌──────────────▼──────────────────────────┐
 │  SQLite: paperlib.sqlite（12 GB）         │
-│  ├── papers          904,313             │
-│  ├── fulltext_z      365,855（压缩）      │
+│  ├── papers          908,971             │
+│  ├── fulltext_z      374,242（压缩）      │
 │  ├── pwc_scores      205,840             │
 │  ├── reviews         149,288             │
 │  └── issues          767,753             │
@@ -215,6 +215,14 @@ curl "https://qunzhi.team:8443/api/pwc/scores?dataset=MMLU&model=GPT-4o"
 
 ---
 
+## 研究材料
+
+2026-12 的审稿批评分类审计、**人工第二标注（30 条，κ = 0.793）**，以及「深挖」系列
+（AblationBench 重构 / 多智能体 / 收敛器）都在 [`docs/research/`](docs/research/README.md)。
+仓库文档地图见 [`docs/README.md`](docs/README.md)。
+
+---
+
 ## 相关仓库
 
 | 仓库 | 说明 |
@@ -239,7 +247,7 @@ MIT License —— 见 [LICENSE](LICENSE)
 
 ---
 
-*群智 v18 · 2026-11-23（数据快照 `paperlib-b21b77e32c`）*
+*群智 v18 · 2026-12-18（数据快照：papers 908,971 / fulltext_z 374,242）*
 
 ---
 
