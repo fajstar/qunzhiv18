@@ -68,3 +68,13 @@
 3. 扩到 B/D/A（B 贡献↔证据、D 文献基线、A 数值复算）。
 4. 人工抽检 ≥20 条（判有用/误报）。
 5. 把 E 审查接进产品（证明审查 / 新版工作台）——通过门控（锚点必须逐字命中，否则不给结论）。
+
+## 附：qwen 为什么慢（2026-12-23 实测）
+
+- 模型：qwen3.8-flash（dashscope），llm.call_llm 默认 **thinking 开**（只有 QWEN_THINKING=0 才关）。
+- 同一 E 任务 prompt（4.5 万字全文，prompt_tokens ≈ 10,250）：
+  - thinking **开**：75.0s，completion_tokens **7663**（思考 token 也计入）
+  - thinking **关**：15.6s，completion_tokens **1273**，schema 正常
+- 简单总结（3 万字，prompt≈7900 tok）：thinking 开 6.2s / completion 431；关 2.4s / completion 145。
+- 短问答（1+1）：1s（47 completion tokens）→ 说明不是 qwen 本身慢，是长 prompt + thinking。
+- 结论：**结构化抽取任务应 QWEN_THINKING=0（约 5 倍速）或用 deepseek（本篇 5–6s）**；step14 E 探针因此用的 deepseek。
