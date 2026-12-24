@@ -31,7 +31,7 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 
 **二次评判（5 个独立 LLM 评委，2026-12-22）**：与人工一致 25–27/30（κ 0.789–0.874，均值 0.815）；5 条分歧盲裁 人工 2 胜 / AI 2 胜 / 1 平（#2 5:0 人工、#21 4:1 人工；#20 3:2 AI、#23 3:2 AI；#22 平）——是真边界而非「谁对」；详见 10。
 
-## 二、深挖系列（deepdive/，2026-12-17~18）
+## 二、深挖系列（deepdive/，2026-12-17~24）
 
 从「逐句锚定找表面问题」往「推理型问题」推的实验；**很多是负结果**，都写进来了。
 
@@ -57,11 +57,12 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 | [step16_promptv2与人工抽检.md](deepdive/step16_promptv2与人工抽检.md) | prompt v2 三段式 + 20 条人工抽检 | v2 更差（3/40）；抽检：有效 10 / 疑似 10 / 误报 0 |
 | [step17_ds多采样并集.md](deepdive/step17_ds多采样并集.md) | ds-only 多采样并集 | **ds4 并集 13/40 = 32.5%**、锚定 89.4%（dev，之后未过 holdout）|
 | [step18_holdout验收.md](deepdive/step18_holdout验收.md) | **独立 holdout（35 篇 / 255 条 E）验收，冻结 ds4** | **E 16.9% < 20%、锚定 86.8% < 90% → 未过线，停线** |
+| [人工抽检_20条_E探针_20261223.md](deepdive/人工抽检_20条_E探针_20261223.md) | E 探针 20 条抽检（8 已匹配 + 12 未匹配） | 有效 10 / 疑似 10 / 误报 0；3 条「未匹配」其实有效（判官漏配）|
+| [复盘_是不是打转_20261224.md](deepdive/复盘_是不是打转_20261224.md) | 复盘：是不是在打转 | 同考题过拟合 + 判官噪声 ±3；建议 holdout 验收 |
 | [同行地图_2025-2026.md](deepdive/同行地图_2025-2026.md) | 同行工作综述（PaperAudit / AblationBench / FLAWS / SPOT / PRISMM / DeepReview / Reviewer2 …） | — |
 | [对比_我们的vs同行.md](deepdive/对比_我们的vs同行.md) | 我们的线路与同行线路的对照 | — |
 
-
-## 四、文献分析（literature/，2026-12-22~23）
+## 三、文献分析（literature/，2026-12-22~23）
 
 审稿质量文献的「方法×任务」地图：458 篇 → 640 篇 → 终版模型（4,716 条 LLM 标签 5 类分类）。
 
@@ -75,18 +76,7 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 | [05_终版报表_20261223.md](literature/05_终版报表_20261223.md) | **终版**：含「其他」5 类分类 → **640 篇** → 5×5 地图 + 抽样 precision 95% |
 | [文献分析_终版报表_20261223.xlsx](literature/文献分析_终版报表_20261223.xlsx) | Excel 报表（7 sheets）|
 
-## 五、最终收尾
-
-- [11_总收尾_20261224.md](11_总收尾_20261224.md) — 结项总表：各线状态 / 最终结论 / 撤回项 / 欠账 / 冻结声明。
-
-## 三、边界（别把这些说成更强的结论）
-
-- 深挖系列用的是 **openreview/ICLR 2024 金标**与 **AblationBench test**；均为 **模型/判官**评估，**没有人工复核**（除 IAA 那 30 条）。
-- AblationBench 的数字是 **40 篇 / 300 篇 test 子集**；`k=5` 那轮判官临时改用 qwen（GLM 余额不足）。
-- 判官是 LLM，不是人类；数字只作**同口径对比**，不能当绝对准确率。
-- step0 的 200 条分类是 LLM 分类（glm-5.3/flash），**不是人工**；一致率复判 96.7%（分组）/ 81.7%（逐类）。
-
-## 六、研究工具 API / MCP 插件（api/，2026-12-24）
+## 四、研究工具 API / MCP 插件（api/，2026-12-24）
 
 把 8 个研究工具（锚定核验 / E 类推理审查 / 缺消融 / 错误检测 / FLAWS 找错 / 9 类批评分类 / 文献分类 / 文献地图）
 做成 **HTTP API + MCP stdio 插件**：`https://qunzhi.team:8443/research`（key `qunzhi2026`）。
@@ -99,7 +89,7 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 | [api/train_lit_model.py](api/train_lit_model.py) | 文献分类模型训练（TF-IDF + LogReg）|
 | [api/qunzhi-research-api.service](api/qunzhi-research-api.service) | systemd 单元 |
 
-## 七、验证器数据集（verifier_dataset/，2026-12-24）
+## 五、验证器数据集（verifier_dataset/，2026-12-24）
 
 把 18 步里散落的 **candidates / matches / verdicts** 统一成一张表：**11,899 行 × 18 列 / 751 篇 / 去重后 9,713 条**。
 一行 = 一条机检候选 + 它的逐字 quote + 它的判定（verdict）→ 可直接训/评一个 **verifier**。
@@ -116,3 +106,13 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - [verifier_dataset/verifier_dataset_stats.json](verifier_dataset/verifier_dataset_stats.json) — 统计
 - [verifier_dataset/build_verifier_dataset.py](verifier_dataset/build_verifier_dataset.py) — 构建脚本
 
+## 六、最终收尾
+
+- [11_总收尾_20261224.md](11_总收尾_20261224.md) — 结项总表：各线状态 / 最终结论 / 撤回项 / 欠账 / 冻结声明。
+
+## 七、边界（别把这些说成更强的结论）
+
+- 深挖系列用的是 **openreview/ICLR 2024 金标**与 **AblationBench test**；均为 **模型/判官**评估，**没有人工复核**（除 IAA 那 30 条）。
+- AblationBench 的数字是 **40 篇 / 300 篇 test 子集**；`k=5` 那轮判官临时改用 qwen（GLM 余额不足）。
+- 判官是 LLM，不是人类；数字只作**同口径对比**，不能当绝对准确率。
+- step0 的 200 条分类是 LLM 分类（glm-5.3/flash），**不是人工**；一致率复判 96.7%（分组）/ 81.7%（逐类）。

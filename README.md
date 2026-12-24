@@ -217,8 +217,13 @@ curl "https://qunzhi.team:8443/api/pwc/scores?dataset=MMLU&model=GPT-4o"
 
 ## 研究材料
 
-2026-12 的审稿批评分类审计、**人工第二标注（30 条，κ = 0.793）**，以及「深挖」系列
-（AblationBench 重构 / 多智能体 / 收敛器）都在 [`docs/research/`](docs/research/README.md)。
+2026-12 的研究材料都在 [`docs/research/`](docs/research/README.md)，**先看结项总表**
+[`11_总收尾_20261224.md`](docs/research/11_总收尾_20261224.md)：
+
+- 审稿批评分类审计 + **人工第二标注（30 条，κ = 0.793）** + 5 评委二次评判；
+- 深挖系列 18 步（AblationBench / 多智能体 / E 类推理审查 —— 含失败与撤回）；
+- 文献分析（640 篇）、研究工具 API / MCP、验证器数据集（11,899 行）。
+
 仓库文档地图见 [`docs/README.md`](docs/README.md)。
 
 ---
@@ -247,7 +252,7 @@ MIT License —— 见 [LICENSE](LICENSE)
 
 ---
 
-*群智 v18 · 2026-12-18（数据快照：papers 908,971 / fulltext_z 374,242）*
+*群智 v18 · 2026-12-24（数据快照：papers 908,971 / fulltext_z 374,242）*
 
 ---
 
