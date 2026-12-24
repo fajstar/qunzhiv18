@@ -122,3 +122,11 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - [12_子项目夜间批次_20261225.md](12_子项目夜间批次_20261225.md) — anchor_find (981 条，anchor_ok 85.9%/88.7%) + novelty_check (40 条) + 空白三分类 (6 格 → 2 A / 4 B)
 - 新工具：`POST /novelty/check`、`POST /anchor/find`（API 现 10 个工具；MCP 也有 `qunzhi_novelty_check` / `qunzhi_anchor_find`）
 - 云端数据：`api/overnight_results_20261225.json`
+
+## 九、子项目阶段 1 收尾（2026-12-25 00:55）
+
+- [13_子项目_E边界_20261225.md](13_子项目_E边界_20261225.md) — E 审稿员边界：holdout E 16.9%（43/255）、18/35 篇零命中；漏的是提问/局限/泛化/建议类；按 type 命中率 setting 15.2% > assumption 11.4% > logic_gap 5.5%
+- [14_子项目_novelty_check真评_20261225.md](14_子项目_novelty_check真评_20261225.md) — 库外 20 条假设：0 条误判 already_done（9 novel / 11 recombination）；库内 40 篇 37 already_done；引用 anchor 93%
+- [15_子项目_阶段1汇总_20261225.md](15_子项目_阶段1汇总_20261225.md) — 阶段 1 四项（+ auto_anchor 实测 9/9 补回逐字引文；+ quickstart）
+- `api/quickstart.md` — 3 个主推工具 quickstart（anchor_verify / novelty_check / e_review）
+- `api/novelty_eval_20261225.json` — novelty 真评原始数据

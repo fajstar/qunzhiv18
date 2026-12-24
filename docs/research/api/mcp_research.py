@@ -37,7 +37,8 @@ TOOLS = [
      "description": "推理型（E 类）审查：找假设/逻辑跳跃/过度断言/定义/设置 类问题，每条带 claim_quote（逐字）+ premise_quote + why + check。研究预览（holdout E 覆盖 16.9%）。",
      "inputSchema": {"type": "object", "properties": {
          "title": {"type": "string"}, "fulltext": {"type": "string", "description": "论文全文（截前 45000 字符）"},
-         "max_issues": {"type": "integer", "default": 8}},
+         "max_issues": {"type": "integer", "default": 8},
+         "auto_anchor": {"type": "boolean", "default": False, "description": "对 anchor_claim=False 的 issue 用 anchor_find 自动找逐字引文"}},
          "required": ["fulltext"]}},
     {"name": "qunzhi_ablation_plan",
      "description": "缺消融建议（AblationBench 官方 planner prompt）：给论文全文+摘要，输出 ≤k 条应补的消融（name/ablated_part/action/replacement）。",
@@ -101,7 +102,8 @@ def call_tool(name: str, args: dict) -> dict:
         return _txt(d)
     if name == "qunzhi_e_review":
         d = http_json("/e_review", {"title": args.get("title", ""), "fulltext": str(args.get("fulltext", "")),
-                                    "max_issues": int(args.get("max_issues") or 8)}, timeout=900)
+                                    "max_issues": int(args.get("max_issues") or 8),
+                                    "auto_anchor": bool(args.get("auto_anchor") or False)}, timeout=900)
         return _txt(d)
     if name == "qunzhi_ablation_plan":
         d = http_json("/ablation/plan", {"title": args.get("title", ""), "abstract": args.get("abstract", ""),

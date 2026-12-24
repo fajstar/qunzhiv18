@@ -229,6 +229,7 @@ class EReviewReq(BaseModel):
     max_issues: int = Field(8, ge=1, le=20)
     temperature: float = Field(0.0, ge=0.0, le=1.5)
     samples: int = Field(1, ge=1, le=3, description=">1 时按温度 0/0.7/1.0 多采样并集去重")
+    auto_anchor: bool = Field(False, description="对 anchor_claim=False 的 issue 用 anchor_find 自动找逐字引文（每条 1 次 LLM）")
 
 
 class AblationReq(BaseModel):
@@ -364,6 +365,20 @@ def e_review(req: EReviewReq, request: Request, x_api_key: Optional[str] = Heade
             "anchor_premise": anchor_ok(c.get("premise_quote"), text),
             "sample_temp": c.get("_sample_temp"),
         })
+    if req.auto_anchor:
+        for x in out_issues:
+            if not x.get("anchor_claim") and x.get("claim"):
+                try:
+                    qs = _run_anchor_find(x["claim"], text, 1)
+                except Exception:
+                    qs = []
+                if qs:
+                    x["found_quote"] = qs[0]["quote"]
+                    x["found_anchor_ok"] = qs[0]["anchor_ok"]
+                    x["found_why"] = qs[0].get("why", "")
+                else:
+                    x["found_quote"] = ""
+                    x["found_anchor_ok"] = False
     return {"ok": True, "issues": out_issues, "n": len(out_issues), "samples": len(temps),
             "anchor_claim_rate": round(sum(1 for x in out_issues if x["anchor_claim"]) / max(1, len(out_issues)), 3),
             "elapsed_ms": int((time.time() - t0) * 1000)}
@@ -620,13 +635,9 @@ def novelty_check(req: NoveltyReq, request: Request, x_api_key: Optional[str] = 
             "elapsed_ms": int((time.time() - t0) * 1000)}
 
 
-@app.post("/anchor/find")
-def anchor_find(req: AnchorFindReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
-    _auth(x_api_key, key)
-    _rate(request.client.host if request.client else "?")
-    t0 = time.time()
-    text = req.text[:45000]
-    prompt = ANCHOR_FIND_PROMPT % (req.top_n, text, req.claim[:800])
+def _run_anchor_find(claim: str, text: str, top_n: int = 3):
+    """给 claim + 原文 → 逐字引文列表（按 anchor_ok 优先）"""
+    prompt = ANCHOR_FIND_PROMPT % (top_n, text[:45000], claim[:800])
     out = _llm(prompt, max_tokens=1500, temperature=0.0, timeout=600)
     obj = parse_json(out) or {}
     qs = []
@@ -637,7 +648,17 @@ def anchor_find(req: AnchorFindReq, request: Request, x_api_key: Optional[str] =
         qs.append({"quote": q[:400], "why": str(p.get("why") or "")[:120],
                    "anchor_ok": bool(nz(q) and nz(q) in nz(text))})
     qs.sort(key=lambda x: (not x["anchor_ok"],))
-    return {"ok": True, "quotes": qs[: req.top_n], "n": len(qs),
+    return qs[:top_n]
+
+
+@app.post("/anchor/find")
+def anchor_find(req: AnchorFindReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    text = req.text[:45000]
+    qs = _run_anchor_find(req.claim, text, req.top_n)
+    return {"ok": True, "quotes": qs, "n": len(qs),
             "anchor_rate": round(sum(1 for x in qs if x["anchor_ok"]) / max(1, len(qs)), 3),
             "elapsed_ms": int((time.time() - t0) * 1000)}
 

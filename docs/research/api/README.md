@@ -42,6 +42,7 @@ curl -s -X POST "https://qunzhi.team:8443/research/e_review?key=qunzhi2026" \
 ```
 返回：`{"ok":true,"issues":[{"type":"overclaim","claim":"...","claim_quote":"...","premise_quote":"...","why":"...","check":"...","anchor_claim":true,"anchor_premise":true}],"n":3,"anchor_claim_rate":1.0}`
 可选 `samples`（1–3，按温度 0/0.7/1.0 多采样并集去重）、`temperature`。
+`auto_anchor: true`：对 `anchor_claim=false` 的 issue 自动用 `anchor_find` 找逐字引文（回填 `found_quote` / `found_anchor_ok`）——实测 35 篇 278 条里 9 条 anchor 失败 → **9/9 补回逐字 quote**。
 
 ### 1.3 ablation_plan
 
