@@ -9,7 +9,7 @@
 - **限速**：LLM 类接口 12 次/分钟/IP（`RESEARCH_LLM_PER_MIN`）；`/anchor/verify`、`/lit/*` 不限
 - **文档**：`GET /research/tools`（工具清单）、`GET /research/meta`（边界/可信度说明）
 
-## 一、8 个工具
+## 一、10 个工具
 
 | 工具 | 端点 | 类型 | 一句话 |
 |---|---|---|---|
@@ -21,6 +21,8 @@
 | `classify_issue` | `POST /classify/issue` | LLM | **审稿批评 9 类分类**（IAA codebook）：T1/T2/A/B/C/D/E/J/O |
 | `lit_classify` | `POST /lit/classify` | 本地模型 | 文献 task×method 5 类分类（TF-IDF + LogReg；macroF1 .677/.699）|
 | `lit_map` | `GET /lit/map` | 数据 | 审稿质量文献 **5×5 地图**（642 篇）+ 空白格 + 软计数 |
+| `novelty_check` | `POST /novelty/check` | LLM+检索 | **新颖性查重**：claim/idea → 908k 库检索 prior art → 判 already_done / recombination / novel / unclear + 逐字 quote + anchor_ok |
+| `anchor_find` | `POST /anchor/find` | LLM | **找引文**：claim + 原文 → 逐字引文（≤top_n 条）+ anchor_ok 校验 |
 
 ### 1.1 anchor_verify（确定性）
 
@@ -92,11 +94,32 @@ curl -s "https://qunzhi.team:8443/research/lit/map?key=qunzhi2026"
 #     "matrix":[[55,6,28,0,1],[67,161,35,0,12],[16,38,56,12,73],[1,59,4,18,0]],"gaps":[...],"soft_task":{...}}
 ```
 
+### 1.9 novelty_check（2026-12-24 晚加）
+
+```bash
+curl -s -X POST "https://qunzhi.team:8443/research/novelty/check?key=qunzhi2026" \
+  -H "Content-Type: application/json" \
+  -d '{"claim":"A multi-agent framework where planner, retriever and specialist agents detect errors in scientific papers with evidence.","context":"scientific error detection","top_k":8}'
+# -> {"verdict":"recombination","summary":"...","prior_art":[{"pid":"...","title":"...","year":2025,"relation":"related","quote":"...","anchor_ok":true,"why":"..."}],"n_retrieved":8}
+```
+verdict ∈ `already_done | recombination | novel | unclear`；prior_art 的 quote 都过 anchor_ok（是摘要的逐字子串）。
+
+### 1.10 anchor_find（2026-12-24 晚加）
+
+```bash
+curl -s -X POST "https://qunzhi.team:8443/research/anchor/find?key=qunzhi2026" \
+  -H "Content-Type: application/json" \
+  -d '{"claim":"（中文/英文 claim）","text":"（原文，截前 45000 字符）","top_n":3}'
+# -> {"quotes":[{"quote":"...verbatim...","why":"...","anchor_ok":true}],"n":3,"anchor_rate":1.0}
+```
+实测：981 条 claim（dev 199 + holdout 782）→ **anchor_ok 85.9% / 88.7%**（能给出一条逐字引文）。
+
 ## 二、MCP 插件（stdio）
 
-`/home/ubuntu/research_api/mcp_research.py` —— 8 个工具同名暴露为 MCP tools
+`/home/ubuntu/research_api/mcp_research.py` —— 10 个工具同名暴露为 MCP tools
 （`qunzhi_anchor_verify`、`qunzhi_e_review`、`qunzhi_ablation_plan`、`qunzhi_error_detect`、
-`qunzhi_flaws_identify`、`qunzhi_classify_issue`、`qunzhi_lit_classify`、`qunzhi_lit_map`）。
+`qunzhi_flaws_identify`、`qunzhi_classify_issue`、`qunzhi_lit_classify`、`qunzhi_lit_map`、
+`qunzhi_novelty_check`、`qunzhi_anchor_find`）。
 
 **在 Claude Desktop / Cursor / DSH 等 MCP 客户端里配置**：
 
@@ -144,6 +167,6 @@ curl -s http://127.0.0.1:5030/health
 
 ## 五、一句话的用法
 
-- **别的 AI 工作流**：配 MCP（`qunzhi-research`）→ 直接调 8 个工具；
+- **别的 AI 工作流**：配 MCP（`qunzhi-research`）→ 直接调 10 个工具；
 - **或直接打 HTTP**：`https://qunzhi.team:8443/research/<path>?key=qunzhi2026`；
 - **先看 `/tools` 和 `/meta`** 再决定用它做什么。

@@ -78,7 +78,7 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 
 ## 四、研究工具 API / MCP 插件（api/，2026-12-24）
 
-把 8 个研究工具（锚定核验 / E 类推理审查 / 缺消融 / 错误检测 / FLAWS 找错 / 9 类批评分类 / 文献分类 / 文献地图）
+把 10 个研究工具（锚定核验 / E 类推理审查 / 缺消融 / 错误检测 / FLAWS 找错 / 9 类批评分类 / 文献分类 / 文献地图 / novelty_check / anchor_find）
 做成 **HTTP API + MCP stdio 插件**：`https://qunzhi.team:8443/research`（key `qunzhi2026`）。
 
 | 文件 | 内容 |
@@ -116,3 +116,9 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - AblationBench 的数字是 **40 篇 / 300 篇 test 子集**；`k=5` 那轮判官临时改用 qwen（GLM 余额不足）。
 - 判官是 LLM，不是人类；数字只作**同口径对比**，不能当绝对准确率。
 - step0 的 200 条分类是 LLM 分类（glm-5.3/flash），**不是人工**；一致率复判 96.7%（分组）/ 81.7%（逐类）。
+
+## 八、子项目夜间批次（2026-12-25 00:10）
+
+- [12_子项目夜间批次_20261225.md](12_子项目夜间批次_20261225.md) — anchor_find (981 条，anchor_ok 85.9%/88.7%) + novelty_check (40 条) + 空白三分类 (6 格 → 2 A / 4 B)
+- 新工具：`POST /novelty/check`、`POST /anchor/find`（API 现 10 个工具；MCP 也有 `qunzhi_novelty_check` / `qunzhi_anchor_find`）
+- 云端数据：`api/overnight_results_20261225.json`

@@ -61,6 +61,19 @@ TOOLS = [
     {"name": "qunzhi_lit_map",
      "description": "审稿质量文献 5×5 地图（642 篇）：task×method 计数、空白格、软计数。",
      "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "qunzhi_novelty_check",
+     "description": "新颖性查重：claim/idea → 908k 论文库检索 prior art → 判 already_done / recombination / novel + 逐字 quote + anchor_ok。",
+     "inputSchema": {"type": "object", "properties": {
+         "claim": {"type": "string", "description": "候选主张/想法"},
+         "context": {"type": "string", "description": "可选上下文（标题/领域）"},
+         "top_k": {"type": "integer", "default": 8}},
+         "required": ["claim"]}},
+    {"name": "qunzhi_anchor_find",
+     "description": "找引文：claim + 原文 → 逐字引文（≤top_n 条）+ anchor_ok 校验。",
+     "inputSchema": {"type": "object", "properties": {
+         "claim": {"type": "string"}, "text": {"type": "string"},
+         "top_n": {"type": "integer", "default": 3}},
+         "required": ["claim", "text"]}},
 ]
 
 
@@ -109,6 +122,16 @@ def call_tool(name: str, args: dict) -> dict:
         return _txt(d)
     if name == "qunzhi_lit_map":
         d = http_json("/lit/map", None, timeout=120)
+        return _txt(d)
+    if name == "qunzhi_novelty_check":
+        d = http_json("/novelty/check", {"claim": str(args.get("claim", "")),
+                                         "context": args.get("context", ""),
+                                         "top_k": int(args.get("top_k") or 8)}, timeout=900)
+        return _txt(d)
+    if name == "qunzhi_anchor_find":
+        d = http_json("/anchor/find", {"claim": str(args.get("claim", "")),
+                                       "text": str(args.get("text", "")),
+                                       "top_n": int(args.get("top_n") or 3)}, timeout=900)
         return _txt(d)
     raise ValueError(f"unknown tool: {name}")
 

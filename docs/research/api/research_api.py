@@ -187,6 +187,8 @@ def _auth(x_api_key: Optional[str], key: Optional[str]):
 
 
 def _rate(ip: str):
+    if ip in ("127.0.0.1", "::1", "localhost", "testclient"):  # 本机/内部批量调用不限速
+        return
     now = time.time()
     with _RL_LOCK:
         dq = _RL.get(ip) or deque()
@@ -281,6 +283,10 @@ def tools():
          "desc": "文献 task×method 5 类分类（TF-IDF+LogReg，macroF1 .677/.699）"},
         {"name": "lit_map", "endpoint": "GET /lit/map", "type": "data",
          "desc": "审稿质量文献 5×5 地图（642 篇）+ 空白格 + 软计数"},
+        {"name": "novelty_check", "endpoint": "POST /novelty/check", "type": "llm+search",
+         "desc": "新颖性查重：claim/idea → 908k 论文库检索 prior art → 判 already_done / recombination / novel + 逐字 quote + anchor_ok"},
+        {"name": "anchor_find", "endpoint": "POST /anchor/find", "type": "llm",
+         "desc": "找引文：claim + 原文 → 逐字引文（≤top_n 条）+ anchor_ok 校验"},
     ], "auth": "?key=qunzhi2026 或 X-API-Key: qunzhi2026"}
 
 
@@ -499,6 +505,141 @@ def lit_map(x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(
         return json.load(open(os.path.join(ROOT, "lit_map.json"), encoding="utf-8"))
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=503, detail="lit map not available: %s" % e)
+
+
+# ============================================== novelty_check + anchor_find (2026-12-24)
+import sqlite3
+import urllib.request as _ur
+
+_KB_API = "http://127.0.0.1:5020/api/kb/search_h"
+_PAPER_DB = "/home/ubuntu/paperlib/db/paperlib.sqlite"
+
+NOVELTY_PROMPT = """你是学术新颖性审稿人。下面给出一条「候选主张 / 想法」，以及从论文库里检索到的 prior art 列表（编号、标题、年份、摘要）。
+
+请判断这条主张的**新颖性**：
+- "already_done"：已有论文做过同一件事（明确）
+- "recombination"：是已有工作的组合 / 延伸（部分相似，但仍可能有新意）
+- "novel"：检索到的 prior art 中没有做过
+- "unclear"：证据不足
+
+对最相关的 prior art 条目，请给：i（编号）、relation（"same" 同一件事 / "related" 相关但不是）、quote（**从该条摘要里逐字摘**一句作为依据，≤200 字符）、why（≤40 字）。
+
+只输出严格 JSON（不要解释）：
+{"verdict":"already_done|recombination|novel|unclear","summary":"≤60字","prior":[{"i":0,"relation":"same","quote":"...","why":"..."}]}
+
+【候选主张】
+%s
+
+【上下文】
+%s
+
+【Prior art】
+%s
+"""
+
+ANCHOR_FIND_PROMPT = """下面给一段原文和一条「主张」。请从原文中找出**最能支持/对应这条主张的逐字引文**（原样照抄：不改写、不省略、不加省略号），最多 %d 条，按相关性排序。
+
+只输出严格 JSON（不要解释）：
+{"quotes":[{"quote":"...","why":"≤30字"}]}
+
+【原文】
+%s
+
+【主张】
+%s
+"""
+
+
+def _kb_search(q, limit=8):
+    url = _KB_API + "?key=qunzhi2026"
+    body = json.dumps({"q": q[:300], "limit": int(limit)}).encode()
+    req = _ur.Request(url, data=body, headers={"Content-Type": "application/json"})
+    with _ur.urlopen(req, timeout=180) as r:
+        return json.loads(r.read().decode())
+
+
+def _abst(pid):
+    try:
+        con = sqlite3.connect(_PAPER_DB, timeout=30)
+        row = con.execute("SELECT title, abstract, year FROM papers WHERE pid=?", (pid,)).fetchone()
+        con.close()
+        return row or ("", "", "")
+    except Exception:
+        return ("", "", "")
+
+
+class NoveltyReq(BaseModel):
+    claim: str = Field(..., description="候选主张/想法（一句话/一段）")
+    context: str = Field("", description="可选上下文（论文标题/领域）")
+    top_k: int = Field(8, ge=3, le=15)
+
+
+class AnchorFindReq(BaseModel):
+    claim: str
+    text: str = Field(..., description="原文（截前 45000 字符）")
+    top_n: int = Field(3, ge=1, le=5)
+
+
+@app.post("/novelty/check")
+def novelty_check(req: NoveltyReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    try:
+        hits = _kb_search(req.claim, req.top_k)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail="kb search failed: %s" % e)
+    items = hits.get("items") or []
+    ctx = []
+    for i, it in enumerate(items):
+        pid = it.get("pid")
+        ti, ab, yr = _abst(pid)
+        ctx.append({"i": i, "pid": pid, "title": it.get("title") or ti, "year": it.get("year") or yr,
+                    "abstract": (ab or "")[:700]})
+    prior_txt = "\n".join("[%d] %s (%s)\n%s" % (c["i"], c["title"], c["year"], c["abstract"]) for c in ctx)
+    prompt = NOVELTY_PROMPT % (req.claim[:2000], (req.context or "（无）")[:500], prior_txt[:16000])
+    out = _llm(prompt, max_tokens=2000, temperature=0.0, timeout=600)
+    obj = parse_json(out) or {}
+    verdict = str(obj.get("verdict") or "unclear")
+    summary = str(obj.get("summary") or "")[:300]
+    pr = []
+    for p in (obj.get("prior") or []):
+        try:
+            i = int(p.get("i"))
+        except Exception:
+            continue
+        if not (0 <= i < len(ctx)):
+            continue
+        c = ctx[i]
+        q = str(p.get("quote") or "")
+        pr.append({"i": i, "pid": c["pid"], "title": c["title"], "year": c["year"],
+                   "relation": str(p.get("relation") or ""), "quote": q[:300],
+                   "anchor_ok": bool(nz(q) and nz(q) in nz(c["abstract"])), "why": str(p.get("why") or "")[:120]})
+    return {"ok": True, "claim": req.claim[:500], "verdict": verdict, "summary": summary,
+            "prior_art": pr, "n_retrieved": len(items), "search_query": req.claim[:200],
+            "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+@app.post("/anchor/find")
+def anchor_find(req: AnchorFindReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    text = req.text[:45000]
+    prompt = ANCHOR_FIND_PROMPT % (req.top_n, text, req.claim[:800])
+    out = _llm(prompt, max_tokens=1500, temperature=0.0, timeout=600)
+    obj = parse_json(out) or {}
+    qs = []
+    for p in (obj.get("quotes") or []):
+        q = str(p.get("quote") or "")
+        if not q:
+            continue
+        qs.append({"quote": q[:400], "why": str(p.get("why") or "")[:120],
+                   "anchor_ok": bool(nz(q) and nz(q) in nz(text))})
+    qs.sort(key=lambda x: (not x["anchor_ok"],))
+    return {"ok": True, "quotes": qs[: req.top_n], "n": len(qs),
+            "anchor_rate": round(sum(1 for x in qs if x["anchor_ok"]) / max(1, len(qs)), 3),
+            "elapsed_ms": int((time.time() - t0) * 1000)}
 
 
 if __name__ == "__main__":
