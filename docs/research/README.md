@@ -130,3 +130,10 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - [15_子项目_阶段1汇总_20261225.md](15_子项目_阶段1汇总_20261225.md) — 阶段 1 四项（+ auto_anchor 实测 9/9 补回逐字引文；+ quickstart）
 - `api/quickstart.md` — 3 个主推工具 quickstart（anchor_verify / novelty_check / e_review）
 - `api/novelty_eval_20261225.json` — novelty 真评原始数据
+
+## 十、阶段 2 · verifier v1（未过线，2026-12-25 00:55）
+
+- [16_阶段2_verifier_v1_结果_20261225.md](16_阶段2_verifier_v1_结果_20261225.md) — E AUC .5068 / AblationBench .5201 / PaperAudit .7450；阈值 .75 → **不过，不进阶段 3**
+- 诊断：verdict = 命中金标 ≠ 批评质量；E/AB 文本 + anchor 对 verdict 零信号
+- [17_云端状态_20261225.md](17_云端状态_20261225.md) — 云端状态 / 定时 / 下一步
+- `verifier_dataset/train_verifier.py`、`verifier_dataset/verifier_metrics_v1.json`、`api/cloud_daily_check.sh`

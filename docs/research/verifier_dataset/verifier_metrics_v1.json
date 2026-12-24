@@ -1,0 +1,47 @@
+{
+ "rows_raw": 10201,
+ "rows_dedup": 8801,
+ "conflict_dup_labels": 327,
+ "by_line": {
+  "E": {
+   "n": 2126,
+   "pos": 374,
+   "neg": 1752,
+   "auc": 0.5068,
+   "pr_auc": 0.1943,
+   "f1@0.5": 0.1257,
+   "best_f1": 0.2983,
+   "best_th": 0.05,
+   "base_rate": 0.176,
+   "n_groups": 60
+  },
+  "AblationBench": {
+   "n": 5045,
+   "pos": 876,
+   "neg": 4169,
+   "auc": 0.5201,
+   "pr_auc": 0.1916,
+   "f1@0.5": 0.1525,
+   "best_f1": 0.2953,
+   "best_th": 0.05,
+   "base_rate": 0.174,
+   "n_groups": 300
+  },
+  "PaperAudit": {
+   "n": 1630,
+   "pos": 362,
+   "neg": 1268,
+   "auc": 0.745,
+   "pr_auc": 0.4991,
+   "f1@0.5": 0.46,
+   "best_f1": 0.4945,
+   "best_th": 0.4,
+   "base_rate": 0.222,
+   "n_groups": 324
+  }
+ },
+ "mean_auc": 0.5906,
+ "min_auc": 0.5068,
+ "pass_0.75": false,
+ "elapsed_s": 20.8
+}
