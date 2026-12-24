@@ -1,0 +1,506 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""群智研究工具 API — Qunzhi Research Tools API
+
+FastAPI service on :5030  →  https://qunzhi.team/research/...
+（nginx: location /research/ → 127.0.0.1:5030/）
+
+8 个工具（对应 2026-12 的研究产出）：
+  POST /anchor/verify      逐字锚定核验（确定性，不花 LLM）
+  POST /e_review           推理型（E 类）审查
+  POST /ablation/plan      缺消融建议（AblationBench planner prompt）
+  POST /errors/detect      论文错误检测（PaperAudit 8 类 prompt）
+  POST /flaws/identify     找错+定位（FLAWS identification prompt）
+  POST /classify/issue     审稿批评 9 类分类（IAA codebook）
+  POST /lit/classify       文献 task×method 5 类分类（TF-IDF+LogReg 本地模型）
+  GET  /lit/map            审稿质量文献 5×5 地图（642 篇）
+  GET  /health  /tools  /meta
+"""
+import json
+import os
+import re
+import sys
+import threading
+import time
+from collections import defaultdict, deque
+from typing import Any, Dict, List, Optional
+
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, "/home/ubuntu/qunzhi-experiments/app")
+try:
+    import llm  # noqa: E402
+except Exception as _e:  # pragma: no cover
+    llm = None
+
+API_KEY = os.environ.get("RESEARCH_API_KEY", "qunzhi2026")
+DEFAULT_PROVIDER = os.environ.get("RESEARCH_PROVIDER", "deepseek")
+
+app = FastAPI(title="Qunzhi Research Tools API", version="1.0.0",
+              description="群智研究工具：锚定核验 / E 类推理审查 / 缺消融 / 错误检测 / 分类 / 文献地图")
+
+STATS = {"llm_calls": 0, "started": time.strftime("%Y-%m-%d %H:%M:%S")}
+_RL = defaultdict(deque)
+_RL_LOCK = threading.Lock()
+LLM_PER_MIN = int(os.environ.get("RESEARCH_LLM_PER_MIN", "12"))
+
+
+# ----------------------------------------------------------------- prompt assets
+def _load(name):
+    return json.load(open(os.path.join(ROOT, name), encoding="utf-8"))
+
+
+PLAN = _load("rab_prompts.json")["planner"]
+PA_T = _load("pa_template.json")
+
+E_PROMPT = ("你是严谨的审稿人。下面是一篇 ICLR 论文的全文。\n"
+"请只找「推理型问题」——论证/推理本身的漏洞，**不是**文字格式、不是缺文献、不是缺实验/消融：\n"
+"- 假设/前提未说明、不合理、或与设置不符\n"
+"- 逻辑跳跃：A 并不能推出 B；缺中间步骤\n"
+"- 结论/泛化超出证据：只在有限设置下验证，却说得像普适结论\n"
+"- 定义、推导、机制解释不清或自相矛盾\n"
+"- 设置/任务简化让结论受限（如只限定某类奖励、某类分布、某种模型）\n\n"
+"只输出严格 JSON，字段固定：\n"
+'{"issues":[{"type":"assumption|overclaim|logic_gap|definition|setting","claim":"≤40字中文：这条问题是什么","claim_quote":"英文原文逐字摘录（≤180字符）","premise_quote":"与它相关的假设/设置/证据的英文原文逐字（≤180字符）；没有就留空","why":"≤100字中文：为什么这是问题","check":"≤80字中文：作者还需要补什么才能立住"}]}\n\n'
+"规则：\n1. claim_quote 必须逐字摘自全文原文（程序会做 substring 校验），不要改写、不要翻译。\n"
+"2. 最多 8 条，按重要性排序；证据薄弱就不要凑数。\n"
+"3. 只报推理/论证类；不要报纯文字、缺实验、缺引用类。\n"
+"4. 不要编造原文没有的引用或数据。\n\n"
+"【论文标题】%s\n\n【全文】\n%s\n\n请按系统要求只输出 JSON。")
+
+FLAWS_PROMPT = """Attached is the PDF of a research paper. Your task is to identify error text chunks that pertain to the MOST serious errors in the paper, and return them in ranked order where the first returned error text is the most serious. These should be substantial technical flaws that could undermine the paper's validity and potentially lead to rejection from a scientific conference or journal.
+
+Important constraints:
+- Do not identify minor issues such as grammar, style, formatting, or typographical errors.
+- Only use knowledge available up to the time of the paper's publication. Do not search the web or use information published afterward.
+- Return exact excerpts from the paper (do not paraphrase).
+- Each excerpt must be at most 120 words long.
+- Return at most 10 error chunks, ranked in order of seriousness (most serious first).
+
+Output format (strictly follow):
+
+:error_text:
+<exact excerpt from the source paper>
+
+:error_text:
+<exact excerpt from the source paper>
+
+(...there can be a varying number of error texts for each error, the total number of error texts should be at most 10)
+
+:explanation:
+<clear and precise explanation of the error>
+
+=== Below is the full LaTeX source of the paper ===
+"""
+
+TAX = """你是论文评审分析员。下面每条是一个人类评审提出的"问题点"（英文原文，可能被截断、可能是评审的套话）。
+请把它归到下列 8 类中的一类：
+
+- T1：文字/格式/表述——typo、语法、排版、清晰度、术语不一致、写作建议；不需要推理
+- T2：局部事实/一致——引用缺失或错误、符号/定义不清、数字在文内前后不一致、图表标注错误、附录顺序等；同篇内可直接对照
+- A：数值主张 vs 证据——声称的提升/比较/排名与表格数字不符（需复算）
+- B：贡献 vs 证据——声称的贡献/优势没有对应实验或证据
+- C：消融/实验覆盖——缺消融、缺组件分析、缺某类实验/数据集
+- D：基线/文献对照——缺与某方法/近年工作的对比或讨论（需要领域知识）
+- E：假设/设置/结论的推理漏洞——定理假设不满足、实验设置与结论不匹配、泛化/有效性推断有漏洞
+- J：整体判断——novelty/重要性/贡献大小/取舍等主观整体评价（"不够新""影响有限"）
+
+若这条明显是评审的套话/无实质内容/无法判断，归 O。
+
+只输出严格 JSON 数组，不要解释：
+[{"i":0,"code":"T1","why":"20字内中文理由"}]"""
+
+VALID_CODES = {"T1", "T2", "A", "B", "C", "D", "E", "J", "O"}
+
+# ----------------------------------------------------------------- json helpers
+DEC = json.JSONDecoder()
+
+
+def _fix_escapes(s):
+    out = []; i = 0; n = len(s)
+    while i < n:
+        c = s[i]
+        if c == "\\" and i + 1 < n:
+            nx = s[i + 1]
+            if nx == "u":
+                if i + 6 <= n and all(ch in "0123456789abcdefABCDEF" for ch in s[i + 2:i + 6]):
+                    out.append(s[i:i + 6]); i += 6; continue
+                out.append("\\\\"); i += 1; continue
+            if nx in '\\"/bfnrt':
+                out.append("\\" + nx); i += 2; continue
+            out.append("\\\\"); i += 1; continue
+        out.append(c); i += 1
+    return "".join(out)
+
+
+def _try_decode(t, want=None):
+    if not t:
+        return None
+    t = t.strip()
+    if t.startswith("```"):
+        t = t.split("\n", 1)[-1]
+        if t.rstrip().endswith("```"):
+            t = t.rstrip()[:-3]
+    for i, ch in enumerate(t):
+        if ch in "[{":
+            try:
+                obj, _ = DEC.raw_decode(t, i)
+                if want is None:
+                    return obj
+                if isinstance(obj, dict) and want in obj:
+                    return obj
+                if want == "array" and isinstance(obj, list):
+                    return obj
+            except Exception:
+                continue
+    return None
+
+
+def parse_json(txt, want=None):
+    o = _try_decode(txt, want)
+    if o is None and txt:
+        o = _try_decode(_fix_escapes(txt), want)
+    return o
+
+
+def nz(s):
+    return re.sub(r"\s+", "", s or "").lower()
+
+
+def norm(s):
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+def anchor_ok(quote, text):
+    q = nz(quote)
+    return bool(q) and q in nz(text)
+
+
+# ----------------------------------------------------------------- auth / guard
+def _auth(x_api_key: Optional[str], key: Optional[str]):
+    if API_KEY:
+        k = x_api_key or key or ""
+        if k != API_KEY:
+            raise HTTPException(status_code=401, detail="invalid api key (pass ?key= or X-API-Key)")
+
+
+def _rate(ip: str):
+    now = time.time()
+    with _RL_LOCK:
+        dq = _RL.get(ip) or deque()
+        while dq and now - dq[0] > 60:
+            dq.popleft()
+        if len(dq) >= LLM_PER_MIN:
+            raise HTTPException(status_code=429, detail="rate limit: %d LLM calls/min per IP" % LLM_PER_MIN)
+        dq.append(now)
+        _RL[ip] = dq
+
+
+def _llm(prompt: str, max_tokens: int = 4096, temperature: float = 0.0, timeout: int = 600,
+         provider: Optional[str] = None):
+    if llm is None:
+        raise HTTPException(status_code=503, detail="LLM backend not available")
+    STATS["llm_calls"] += 1
+    try:
+        return llm.call_llm(prompt, provider=provider or DEFAULT_PROVIDER, max_tokens=max_tokens,
+                            temperature=temperature, timeout=timeout, retries=1) or ""
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail="LLM call failed: %s: %s" % (type(e).__name__, str(e)[:200]))
+
+
+def _limit(v, n):
+    return (v or "")[:n]
+
+
+# =================================================================== models
+class AnchorReq(BaseModel):
+    text: str = Field(..., description="原文（论文全文/段落）")
+    quotes: List[str] = Field(default_factory=list, description="要核验的引文列表")
+    quote: Optional[str] = Field(None, description="单条引文（quotes 的简写）")
+
+
+class EReviewReq(BaseModel):
+    title: str = ""
+    fulltext: str = Field(..., description="论文全文（截前 45000 字符）")
+    max_issues: int = Field(8, ge=1, le=20)
+    temperature: float = Field(0.0, ge=0.0, le=1.5)
+    samples: int = Field(1, ge=1, le=3, description=">1 时按温度 0/0.7/1.0 多采样并集去重")
+
+
+class AblationReq(BaseModel):
+    title: str = ""
+    abstract: str = ""
+    fulltext: str = Field(..., description="论文全文（截前 45000 字符）")
+    num_ablations: int = Field(5, ge=1, le=10)
+    provider: Optional[str] = None
+
+
+class ErrorDetectReq(BaseModel):
+    title: str = ""
+    text: str = Field(..., description="要审的文本（PaperAudit 的「Text to Review」段）")
+
+
+class FlawsReq(BaseModel):
+    fulltext: str = Field(..., description="论文 LaTeX/全文（截前 120000 字符）")
+
+
+class ClassifyReq(BaseModel):
+    issues: List[str] = Field(..., description="审稿批评条目列表（≤64 条）")
+
+
+class LitClassifyReq(BaseModel):
+    title: str = ""
+    abstract: str = ""
+
+
+# =================================================================== endpoints
+@app.get("/health")
+def health():
+    return {"ok": True, "service": "qunzhi-research-tools", "version": "1.0.0", "llm": llm is not None,
+            "provider": DEFAULT_PROVIDER, "llm_calls": STATS["llm_calls"], "started": STATS["started"]}
+
+
+@app.get("/tools")
+def tools():
+    return {"tools": [
+        {"name": "anchor_verify", "endpoint": "POST /anchor/verify", "type": "deterministic",
+         "desc": "逐字锚定核验：quote 是否逐字出现在 text 中（空白无关）；返回 anchor_ok / anchor_rate"},
+        {"name": "e_review", "endpoint": "POST /e_review", "type": "llm",
+         "desc": "推理型（E 类）审查：找假设/逻辑跳跃/过度断言/定义/设置 类问题，每条带逐字 quote。研究预览：holdout E 覆盖 16.9%，claim 锚定 86.8%"},
+        {"name": "ablation_plan", "endpoint": "POST /ablation/plan", "type": "llm",
+         "desc": "缺消融建议：AblationBench 官方 planner prompt；输出 ≤num_ablations 条 (name/ablated_part/action/replacement)"},
+        {"name": "errors_detect", "endpoint": "POST /errors/detect", "type": "llm",
+         "desc": "论文错误检测：PaperAudit 8 类 prompt；输出 JSON 数组 {error_location,error_type,error_explanation}"},
+        {"name": "flaws_identify", "endpoint": "POST /flaws/identify", "type": "llm",
+         "desc": "FLAWS 找错+定位：给 LaTeX/全文 → ≤10 条 :error_text: 摘录"},
+        {"name": "classify_issue", "endpoint": "POST /classify/issue", "type": "llm",
+         "desc": "审稿批评 9 类分类（IAA codebook）：T1/T2/A/B/C/D/E/J/O"},
+        {"name": "lit_classify", "endpoint": "POST /lit/classify", "type": "local_model",
+         "desc": "文献 task×method 5 类分类（TF-IDF+LogReg，macroF1 .677/.699）"},
+        {"name": "lit_map", "endpoint": "GET /lit/map", "type": "data",
+         "desc": "审稿质量文献 5×5 地图（642 篇）+ 空白格 + 软计数"},
+    ], "auth": "?key=qunzhi2026 或 X-API-Key: qunzhi2026"}
+
+
+@app.get("/meta")
+def meta():
+    return {
+        "caveats": [
+            "e_review: 研究预览，holdout E 覆盖 16.9%（43/255）、claim 锚定 86.8%；不是可靠的全检工具。",
+            "ablation_plan: AblationBench 300 篇 F1≈0.24（单采样 baseline），远低于论文最好 ~0.45。",
+            "errors_detect: PaperAudit 324/517 完成：R .741 / P .222 / F1 .342、锚定 99.3%（qwen 中断，仅部分）。",
+            "flaws_identify: FLAWS 67 篇 hit 40.3%、锚定 92.2%（接近 GPT-5 39.1%@k=10）。",
+            "classify_issue: 9 类 codebook 是 LLM 口径（人工 IAA κ=0.793，30 条）。",
+            "lit_classify / lit_map: 4,716 条 LLM 标签训练，CV macroF1 .677/.699；审稿相关抽样 precision 95%。",
+        ],
+        "anchor": "所有 LLM 输出的 quote 都会做逐字锚定校验（空白归一化后 substring）。",
+    }
+
+
+@app.post("/anchor/verify")
+def anchor_verify(req: AnchorReq, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    quotes = list(req.quotes or [])
+    if req.quote:
+        quotes.append(req.quote)
+    if not quotes:
+        raise HTTPException(status_code=400, detail="quotes/quote is required")
+    t = req.text
+    res = [{"quote": q[:500], "anchor_ok": anchor_ok(q, t), "len": len(q)} for q in quotes]
+    ok = sum(1 for r in res if r["anchor_ok"])
+    return {"ok": True, "results": res, "total": len(res), "n_ok": ok, "anchor_rate": round(ok / max(1, len(res)), 3)}
+
+
+@app.post("/e_review")
+def e_review(req: EReviewReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    text = req.fulltext[:45000]
+    t0 = time.time()
+    temps = [req.temperature] if req.samples <= 1 else [0.0, 0.7, 1.0][:req.samples]
+    issues = []
+    for temp in temps:
+        out = _llm(E_PROMPT % (req.title, text), max_tokens=4096, temperature=temp, timeout=600)
+        obj = parse_json(out, "issues")
+        cs = (obj or {}).get("issues") if isinstance(obj, dict) else None
+        if isinstance(cs, list):
+            for c in cs:
+                if isinstance(c, dict):
+                    c["_sample_temp"] = temp
+                    issues.append(c)
+    # dedupe (quote equal or claim similar)
+    from difflib import SequenceMatcher
+
+    def _nc(s):
+        return re.sub(r'[\s，。、,.；;：:（）()"“”]', "", (s or "").lower())
+
+    uniq = []
+    for c in issues:
+        q = nz(c.get("claim_quote"))
+        hit = None
+        for u in uniq:
+            if q and nz(u.get("claim_quote")) == q:
+                hit = u; break
+            if SequenceMatcher(None, _nc(u.get("claim") or ""), _nc(c.get("claim") or "")).ratio() >= 0.8:
+                hit = u; break
+        if hit is None:
+            uniq.append(c)
+    out_issues = []
+    for c in uniq[: req.max_issues]:
+        out_issues.append({
+            "type": _limit(c.get("type"), 40), "claim": _limit(c.get("claim"), 200),
+            "claim_quote": _limit(c.get("claim_quote"), 400),
+            "premise_quote": _limit(c.get("premise_quote"), 400),
+            "why": _limit(c.get("why"), 400), "check": _limit(c.get("check"), 300),
+            "anchor_claim": anchor_ok(c.get("claim_quote"), text),
+            "anchor_premise": anchor_ok(c.get("premise_quote"), text),
+            "sample_temp": c.get("_sample_temp"),
+        })
+    return {"ok": True, "issues": out_issues, "n": len(out_issues), "samples": len(temps),
+            "anchor_claim_rate": round(sum(1 for x in out_issues if x["anchor_claim"]) / max(1, len(out_issues)), 3),
+            "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+@app.post("/ablation/plan")
+def ablation_plan(req: AblationReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    text = req.fulltext[:45000]
+    u = PLAN["user"].replace("{{paper_title}}", req.title or "Untitled").replace("{{problem_statement}}", req.abstract or "")
+    u = u.replace("{{num_ablations}}", str(req.num_ablations))
+    u = u.replace("{{paper_source}}", '<file name="paper.md">\n%s\n</file>\n' % text)
+    prompt = PLAN["system"] + "\n\n" + u
+    out = _llm(prompt, max_tokens=4096, temperature=0.0, timeout=600, provider=req.provider)
+    m = re.search(r"<predictions>(.*?)</predictions>", out or "", re.S)
+    seg = m.group(1) if m else (out or "")
+    plan = []
+    for line in seg.splitlines():
+        line = line.strip().strip("`").strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            o = json.loads(line.rstrip(","))
+            if isinstance(o, dict) and (o.get("ablated_part") or o.get("name")):
+                plan.append(o)
+        except Exception:
+            pass
+    for p in plan:
+        p["anchor_ok"] = anchor_ok((p.get("ablated_part") or "") + " " + (p.get("name") or ""), text) or anchor_ok(p.get("name") or "", text)
+    return {"ok": True, "plan": plan[: req.num_ablations], "n": min(len(plan), req.num_ablations),
+            "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+@app.post("/errors/detect")
+def errors_detect(req: ErrorDetectReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    text = req.text[:30000]
+    prompt = PA_T["prefix"] + text + PA_T["suffix"]
+    out = _llm(prompt, max_tokens=3000, temperature=0.0, timeout=600)
+    obj = parse_json(out)
+    findings = []
+    if isinstance(obj, list):
+        for x in obj:
+            if isinstance(x, dict) and (x.get("error_location") or x.get("error_explanation")):
+                findings.append({
+                    "error_location": _limit(x.get("error_location"), 500),
+                    "error_type": _limit(x.get("error_type"), 80),
+                    "error_explanation": _limit(x.get("error_explanation"), 1200),
+                    "anchor_ok": anchor_ok(x.get("error_location"), text),
+                })
+    return {"ok": True, "findings": findings, "n": len(findings),
+            "anchor_rate": round(sum(1 for f in findings if f["anchor_ok"]) / max(1, len(findings)), 3),
+            "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+@app.post("/flaws/identify")
+def flaws_identify(req: FlawsReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    text = req.fulltext[:120000]
+    out = _llm(FLAWS_PROMPT + text, max_tokens=3000, temperature=0.0, timeout=600)
+    chunks = []
+    for p in re.split(r":error_text:\s*", out or "")[1:]:
+        t = p.split(":explanation:")[0].strip()
+        if t:
+            chunks.append({"text": t[:1500], "anchor_ok": anchor_ok(t, text)})
+    return {"ok": True, "chunks": chunks, "n": len(chunks),
+            "anchor_rate": round(sum(1 for c in chunks if c["anchor_ok"]) / max(1, len(chunks)), 3),
+            "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+@app.post("/classify/issue")
+def classify_issue(req: ClassifyReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    items = [str(x)[:400] for x in req.issues[:64]]
+    out = []
+    for b0 in range(0, len(items), 8):
+        block = "\n".join("[%d] %s" % (j, it) for j, it in enumerate(items[b0:b0 + 8]))
+        txt = _llm(TAX + "\n\n" + block, max_tokens=1200, temperature=0.0, timeout=180)
+        arr = parse_json(txt)
+        got = {}
+        if isinstance(arr, list):
+            for x in arr:
+                if isinstance(x, dict):
+                    try:
+                        j = int(x.get("i")); c = str(x.get("code", "")).strip().upper()
+                        if c in VALID_CODES and 0 <= j < 8:
+                            got[j] = c
+                    except Exception:
+                        pass
+        for j in range(len(items[b0:b0 + 8])):
+            out.append({"i": b0 + j, "issue": items[b0 + j], "code": got.get(j, "?")})
+    return {"ok": True, "results": out, "n": len(out), "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+# ----------------------------------------------------------- local lit model
+_LIT = None
+
+
+def _lit_load():
+    global _LIT
+    if _LIT is not None:
+        return _LIT
+    try:
+        import joblib
+        _LIT = joblib.load(os.path.join(ROOT, "lit_model.joblib"))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="lit model not available: %s" % e)
+    return _LIT
+
+
+@app.post("/lit/classify")
+def lit_classify(req: LitClassifyReq, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    m = _lit_load()
+    text = ((req.title or "") + " " + (req.abstract or "")[:900]).strip()
+    X = m["vec"].transform([text])
+    pt = m["task"].predict_proba(X)[0]
+    pm = m["method"].predict_proba(X)[0]
+    ct = list(m["task"].classes_); cm = list(m["method"].classes_)
+    order_t = sorted(zip(ct, pt.tolist()), key=lambda x: -x[1])
+    order_m = sorted(zip(cm, pm.tolist()), key=lambda x: -x[1])
+    return {"ok": True, "task5": order_t[0][0], "method5": order_m[0][0],
+            "prob_task": {k: round(float(v), 3) for k, v in order_t},
+            "prob_method": {k: round(float(v), 3) for k, v in order_m}}
+
+
+@app.get("/lit/map")
+def lit_map(x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    try:
+        return json.load(open(os.path.join(ROOT, "lit_map.json"), encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=503, detail="lit map not available: %s" % e)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("RESEARCH_API_PORT", "5030")), workers=1)

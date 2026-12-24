@@ -1,0 +1,17 @@
+[Unit]
+Description=Qunzhi Research Tools API (FastAPI :5030)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/research_api
+Environment=RESEARCH_API_KEY=qunzhi2026
+Environment=RESEARCH_PROVIDER=deepseek
+Environment=RESEARCH_LLM_PER_MIN=12
+ExecStart=/home/ubuntu/qunzhi/venv/bin/python -m uvicorn research_api:app --host 0.0.0.0 --port 5030
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

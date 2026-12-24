@@ -85,3 +85,17 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - AblationBench 的数字是 **40 篇 / 300 篇 test 子集**；`k=5` 那轮判官临时改用 qwen（GLM 余额不足）。
 - 判官是 LLM，不是人类；数字只作**同口径对比**，不能当绝对准确率。
 - step0 的 200 条分类是 LLM 分类（glm-5.3/flash），**不是人工**；一致率复判 96.7%（分组）/ 81.7%（逐类）。
+
+## 六、研究工具 API / MCP 插件（api/，2026-12-24）
+
+把 8 个研究工具（锚定核验 / E 类推理审查 / 缺消融 / 错误检测 / FLAWS 找错 / 9 类批评分类 / 文献分类 / 文献地图）
+做成 **HTTP API + MCP stdio 插件**：`https://qunzhi.team:8443/research`（key `qunzhi2026`）。
+
+| 文件 | 内容 |
+|---|---|
+| [api/README.md](api/README.md) | **API 文档**：8 个端点、curl 示例、MCP 配置、边界/可信度 |
+| [api/research_api.py](api/research_api.py) | FastAPI 服务（:5030，systemd `qunzhi-research-api`，nginx `/research/`）|
+| [api/mcp_research.py](api/mcp_research.py) | MCP stdio 插件（8 个 tool 同名暴露）|
+| [api/train_lit_model.py](api/train_lit_model.py) | 文献分类模型训练（TF-IDF + LogReg）|
+| [api/qunzhi-research-api.service](api/qunzhi-research-api.service) | systemd 单元 |
+
