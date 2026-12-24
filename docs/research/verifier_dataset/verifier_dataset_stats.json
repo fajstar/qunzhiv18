@@ -1,0 +1,219 @@
+{
+ "n": 11899,
+ "cols": [
+  "id",
+  "line",
+  "step",
+  "split",
+  "paper_id",
+  "paper_title",
+  "item_type",
+  "claim",
+  "evidence_quote",
+  "anchor_ok",
+  "premise_quote",
+  "anchor_premise_ok",
+  "verdict",
+  "verdict_basis",
+  "gold_text",
+  "gold_is_e",
+  "generator",
+  "meta"
+ ],
+ "papers": 751,
+ "by_line": [
+  [
+   "AblationBench",
+   5045
+  ],
+  [
+   "E",
+   4622
+  ],
+  [
+   "PaperAudit",
+   1630
+  ],
+  [
+   "FLAWS",
+   602
+  ]
+ ],
+ "verdict": {
+  "AblationBench": {
+   "0": 4169,
+   "1": 876
+  },
+  "E": {
+   "0": 2784,
+   "1": 742,
+   "": 1096
+  },
+  "FLAWS": {
+   "": 602
+  },
+  "PaperAudit": {
+   "0": 1268,
+   "1": 362
+  }
+ },
+ "anchor": {
+  "AblationBench": {
+   "0": 37,
+   "1": 740,
+   "": 4268
+  },
+  "E": {
+   "1": 4342,
+   "0": 280
+  },
+  "FLAWS": {
+   "1": 555,
+   "0": 47
+  },
+  "PaperAudit": {
+   "1": 1619,
+   "0": 11
+  }
+ },
+ "by_generator": {
+  "AblationBench | deepseek-planner | test40": {
+   "n": 81,
+   "verdict1": 19,
+   "anchor1": 49,
+   "anchor_evaluable": 71
+  },
+  "AblationBench | glm-planner | test40": {
+   "n": 80,
+   "verdict1": 25,
+   "anchor1": 73,
+   "anchor_evaluable": 80
+  },
+  "AblationBench | qwen-planner | test300": {
+   "n": 554,
+   "verdict1": 155,
+   "anchor1": 538,
+   "anchor_evaluable": 546
+  },
+  "AblationBench | qwen-planner | test40": {
+   "n": 80,
+   "verdict1": 28,
+   "anchor1": 80,
+   "anchor_evaluable": 80
+  },
+  "AblationBench | union-top5 | test300": {
+   "n": 3754,
+   "verdict1": 560,
+   "anchor1": 0,
+   "anchor_evaluable": 0
+  },
+  "AblationBench | union-top5 | test40": {
+   "n": 496,
+   "verdict1": 89,
+   "anchor1": 0,
+   "anchor_evaluable": 0
+  },
+  "E | deepseek-v1-t0 | dev": {
+   "n": 199,
+   "verdict1": 43,
+   "anchor1": 188,
+   "anchor_evaluable": 199
+  },
+  "E | deepseek-v1-t0 | holdout": {
+   "n": 277,
+   "verdict1": 0,
+   "anchor1": 258,
+   "anchor_evaluable": 277
+  },
+  "E | deepseek-v1-t0.7 | dev": {
+   "n": 191,
+   "verdict1": 31,
+   "anchor1": 182,
+   "anchor_evaluable": 191
+  },
+  "E | deepseek-v1-t0.7 | holdout": {
+   "n": 270,
+   "verdict1": 0,
+   "anchor1": 263,
+   "anchor_evaluable": 270
+  },
+  "E | deepseek-v1-t1.0 | dev": {
+   "n": 186,
+   "verdict1": 38,
+   "anchor1": 165,
+   "anchor_evaluable": 186
+  },
+  "E | deepseek-v1-t1.0 | holdout": {
+   "n": 269,
+   "verdict1": 0,
+   "anchor1": 242,
+   "anchor_evaluable": 269
+  },
+  "E | deepseek-v2 | dev": {
+   "n": 186,
+   "verdict1": 30,
+   "anchor1": 182,
+   "anchor_evaluable": 186
+  },
+  "E | deepseek-v3gap | dev": {
+   "n": 199,
+   "verdict1": 29,
+   "anchor1": 193,
+   "anchor_evaluable": 199
+  },
+  "E | deepseek-v3gap | holdout": {
+   "n": 280,
+   "verdict1": 0,
+   "anchor1": 266,
+   "anchor_evaluable": 280
+  },
+  "E | ds3-union | dev": {
+   "n": 468,
+   "verdict1": 147,
+   "anchor1": 432,
+   "anchor_evaluable": 468
+  },
+  "E | ds4-union | dev": {
+   "n": 556,
+   "verdict1": 141,
+   "anchor1": 515,
+   "anchor_evaluable": 556
+  },
+  "E | ds4-union | holdout": {
+   "n": 782,
+   "verdict1": 128,
+   "anchor1": 719,
+   "anchor_evaluable": 782
+  },
+  "E | qwen-v1 | dev": {
+   "n": 200,
+   "verdict1": 59,
+   "anchor1": 197,
+   "anchor_evaluable": 200
+  },
+  "E | union-ds+qwen | dev": {
+   "n": 375,
+   "verdict1": 80,
+   "anchor1": 361,
+   "anchor_evaluable": 375
+  },
+  "E | v18-baseline | dev": {
+   "n": 184,
+   "verdict1": 16,
+   "anchor1": 179,
+   "anchor_evaluable": 184
+  },
+  "FLAWS | deepseek | FLAWS-GEMINI-NON_ML": {
+   "n": 602,
+   "verdict1": 0,
+   "anchor1": 555,
+   "anchor_evaluable": 602
+  },
+  "PaperAudit | deepseek | PaperAudit-517": {
+   "n": 1630,
+   "verdict1": 362,
+   "anchor1": 1619,
+   "anchor_evaluable": 1630
+  }
+ }
+}

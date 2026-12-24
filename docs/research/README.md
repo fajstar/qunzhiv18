@@ -99,3 +99,20 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 | [api/train_lit_model.py](api/train_lit_model.py) | 文献分类模型训练（TF-IDF + LogReg）|
 | [api/qunzhi-research-api.service](api/qunzhi-research-api.service) | systemd 单元 |
 
+## 七、验证器数据集（verifier_dataset/，2026-12-24）
+
+把 18 步里散落的 **candidates / matches / verdicts** 统一成一张表：**11,899 行 × 18 列 / 751 篇 / 去重后 9,713 条**。
+一行 = 一条机检候选 + 它的逐字 quote + 它的判定（verdict）→ 可直接训/评一个 **verifier**。
+
+| 线 | 行数 | verdict 1 | verdict 0 | anchor |
+|---|---:|---:|---:|---:|
+| AblationBench | 5,045 | 876 | 4,169 | 740/777 |
+| E（推理型）| 4,622 | 742 | 2,784（+1,096 未判）| 4,342/4,622 = 93.9% |
+| PaperAudit | 1,630 | 362 | 1,268 | 1,619/1,630 = 99.3% |
+| FLAWS | 602 | — | — | 555/602 = 92.2% |
+
+- [verifier_dataset/README.md](verifier_dataset/README.md) — 列说明 / 覆盖 / 怎么用 / 边界
+- [verifier_dataset/verifier_dataset.csv](verifier_dataset/verifier_dataset.csv) — 11,899 行（8.9 MB）
+- [verifier_dataset/verifier_dataset_stats.json](verifier_dataset/verifier_dataset_stats.json) — 统计
+- [verifier_dataset/build_verifier_dataset.py](verifier_dataset/build_verifier_dataset.py) — 构建脚本
+
