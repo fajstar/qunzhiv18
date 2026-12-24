@@ -5,7 +5,7 @@
 > （把"缺消融/深层问题"往可比的 benchmark 上推的实验，含失败的）。
 >
 > 所有数字来自对应文件，**以各文件里的原始记录为准**；本页只做索引与摘要。
-> 最后更新：2026-12-18。
+> 最后更新：2026-12-24。**先看 [`11_总收尾_20261224.md`](11_总收尾_20261224.md)（结项总表）**。
 
 ## 一、论文研究（审稿批评分类 / 标注审计）
 
@@ -50,8 +50,34 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 | [step10_多智能体.md](deepdive/step10_多智能体.md) | Analyst→Planner→Critic→Judge→Anchor | 0.243 **不如单智能体**（critic 删掉了对的；分析员把 planner 带偏） |
 | [step11_多采样与合议.md](deepdive/step11_多采样与合议.md) | 3 采样 union / 共识 top-k / 三模型合议 | recall 0.43↑ 但 precision↓，F1 0.31 未超单智能体 |
 | [step12_k5收敛器.md](deepdive/step12_k5收敛器.md) | **k=5 官方设置 + critic-as-reranker** | **F1 0.258 vs BASE 0.234（+10%）**；多智能体首次正收益 |
+| [step13_300篇收敛器失效+PaperAudit+FLAWS.md](deepdive/step13_300篇收敛器失效+PaperAudit+FLAWS.md) | **300 篇 k=5：rerank 没复现** + FLAWS / PaperAudit 两段式 | RERANK 0.215 < BASE 0.240 → **撤回** +10%；FLAWS 40.3% / 锚定 92.2% |
+| [step14_推理型E原型.md](deepdive/step14_推理型E原型.md) | E 类（推理型）审查原型（25 篇 / 40 条 E） | 候选 199，E 覆盖 5/40（12.5%），锚定 92.5% |
+| [step14b_qwen对照.md](deepdive/step14b_qwen对照.md) | qwen 当生成器的对照 | qwen E 覆盖 7/40；慢 30× |
+| [step15_并集去重与v18基线.md](deepdive/step15_并集去重与v18基线.md) | 并集去重 + v18 旧引擎 E 基线 | **v18 旧引擎 0/38**；并集 E 8/40 |
+| [step16_promptv2与人工抽检.md](deepdive/step16_promptv2与人工抽检.md) | prompt v2 三段式 + 20 条人工抽检 | v2 更差（3/40）；抽检：有效 10 / 疑似 10 / 误报 0 |
+| [step17_ds多采样并集.md](deepdive/step17_ds多采样并集.md) | ds-only 多采样并集 | **ds4 并集 13/40 = 32.5%**、锚定 89.4%（dev，之后未过 holdout）|
+| [step18_holdout验收.md](deepdive/step18_holdout验收.md) | **独立 holdout（35 篇 / 255 条 E）验收，冻结 ds4** | **E 16.9% < 20%、锚定 86.8% < 90% → 未过线，停线** |
 | [同行地图_2025-2026.md](deepdive/同行地图_2025-2026.md) | 同行工作综述（PaperAudit / AblationBench / FLAWS / SPOT / PRISMM / DeepReview / Reviewer2 …） | — |
 | [对比_我们的vs同行.md](deepdive/对比_我们的vs同行.md) | 我们的线路与同行线路的对照 | — |
+
+
+## 四、文献分析（literature/，2026-12-22~23）
+
+审稿质量文献的「方法×任务」地图：458 篇 → 640 篇 → 终版模型（4,716 条 LLM 标签 5 类分类）。
+
+| 文件 | 内容 |
+|---|---|
+| [00_进展_20261223.md](literature/00_进展_20261223.md) | 起点：50 篇文献分析线停更于 11-27；12-23 重启的进展 |
+| [01_规模化地图_池子不对_20261223.md](literature/01_规模化地图_池子不对_20261223.md) | 20k 池 2,032 篇 LLM 精标 → 池子/词表不匹配（否）|
+| [02_干净池458_20261223.md](literature/02_干净池458_20261223.md) | 全库标题含 review 6,454 → 筛 1,267 → **458 审稿相关** → 5×5 地图 |
+| [03_扩库扩池635种子_20261223.md](literature/03_扩库扩池635种子_20261223.md) | 扩库 9,903、kNN 扩池 3,467（后换分类器）|
+| [04_分类器换LinearSVC_20261223.md](literature/04_分类器换LinearSVC_20261223.md) | 监督分类器 5 折 CV（kNN 换成 LinearSVC/LogReg）|
+| [05_终版报表_20261223.md](literature/05_终版报表_20261223.md) | **终版**：含「其他」5 类分类 → **640 篇** → 5×5 地图 + 抽样 precision 95% |
+| [文献分析_终版报表_20261223.xlsx](literature/文献分析_终版报表_20261223.xlsx) | Excel 报表（7 sheets）|
+
+## 五、最终收尾
+
+- [11_总收尾_20261224.md](11_总收尾_20261224.md) — 结项总表：各线状态 / 最终结论 / 撤回项 / 欠账 / 冻结声明。
 
 ## 三、边界（别把这些说成更强的结论）
 
