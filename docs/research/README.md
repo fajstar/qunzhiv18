@@ -137,3 +137,10 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - 诊断：verdict = 命中金标 ≠ 批评质量；E/AB 文本 + anchor 对 verdict 零信号
 - [17_云端状态_20261225.md](17_云端状态_20261225.md) — 云端状态 / 定时 / 下一步
 - `verifier_dataset/train_verifier.py`、`verifier_dataset/verifier_metrics_v1.json`、`api/cloud_daily_check.sh`
+
+## 十一、阶段 2 回炉：judge 匹配器（也 FAIL，2026-12-25）
+
+- [18_子项目_judge匹配器_20261225.md](18_子项目_judge匹配器_20261225.md) — pairwise (候选↔金标) 51,213 对：cos AUC .722 / LR .703（holdout .761）；top5 39–52% → 未过 .75
+- [19_每日进展_20261225.md](19_每日进展_20261225.md) — 云端 08:00 cron 正常；阶段 2 关闭；计划 v2
+- [00_计划_20261225_v2.md](00_计划_20261225_v2.md) — 修订后计划（阶段 2 CLOSED；阶段 2′ gap→假设→查新；阶段 3 不开）
+- 数据/脚本：`verifier_dataset/pairwise_matcher.py`、`pairwise_matcher_result.json`

@@ -1,0 +1,19 @@
+{
+ "n_pairs": 51213,
+ "pos": 434,
+ "papers": 60,
+ "auc_cos_only": 0.722,
+ "auc_cosq_only": 0.7103,
+ "auc_jaccard_only": 0.6848,
+ "auc_pairwise_lr": 0.7034,
+ "pr_auc_pairwise_lr": 0.0447,
+ "coefs": {
+  "cos": 15.984,
+  "cosq": 4.952,
+  "jac": 4.861,
+  "lenratio": 0.575,
+  "anchor": 0.361,
+  "anchor_premise": 0.013
+ },
+ "elapsed_s": 21.1
+}
