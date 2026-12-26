@@ -9,7 +9,7 @@
 - **限速**：LLM 类接口 12 次/分钟/IP（`RESEARCH_LLM_PER_MIN`）；`/anchor/verify`、`/lit/*` 不限
 - **文档**：`GET /research/tools`（工具清单）、`GET /research/meta`（边界/可信度说明）
 
-## 一、10 个工具
+## 一、11 个工具
 
 | 工具 | 端点 | 类型 | 一句话 |
 |---|---|---|---|
@@ -23,6 +23,7 @@
 | `lit_map` | `GET /lit/map` | 数据 | 审稿质量文献 **5×5 地图**（642 篇）+ 空白格 + 软计数 |
 | `novelty_check` | `POST /novelty/check` | LLM+检索 | **新颖性查重**：claim/idea → 908k 库检索 prior art → 判 already_done / recombination / novel / unclear + 逐字 quote + anchor_ok |
 | `anchor_find` | `POST /anchor/find` | LLM | **找引文**：claim + 原文 → 逐字引文（≤top_n 条）+ anchor_ok 校验 |
+| `gap_hypothesis` | `POST /gap/hypothesis` | LLM+检索 | **空白→假设→查新**：给空白格（如 生成×其他）→ n 条可证伪假设（claim_zh/claim_en）+ 每条 novelty verdict |
 
 ### 1.1 anchor_verify（确定性）
 
@@ -115,12 +116,25 @@ curl -s -X POST "https://qunzhi.team:8443/research/anchor/find?key=qunzhi2026" \
 ```
 实测：981 条 claim（dev 199 + holdout 782）→ **anchor_ok 85.9% / 88.7%**（能给出一条逐字引文）。
 
+### 1.11 gap_hypothesis（2026-12-26 加）—— 空白 → 假设 → 查新
+
+```bash
+curl -s -X POST "https://qunzhi.team:8443/research/gap/hypothesis?key=qunzhi2026" \
+  -H "Content-Type: application/json" \
+  -d '{"gap":"生成×其他","n":3,"check_novelty":true}'
+```
+→ `{"ok":true,"gap":"生成×其他","count":"1","n":3,"hypotheses":[
+     {"id":1,"claim_zh":"…","claim_en":"…","novelty":{"verdict":"novel","summary":"…","prior_art":[…]}}
+   ]}`
+- gap 形如 `任务×方法`（会去 lit_map 查该格计数、邻近格）；`check_novelty=false` 可只生成不查新；`n` 1–10。
+- 实测：`生成×其他` n=3 → 27s，2 novel / 1 recombination。
+
 ## 二、MCP 插件（stdio）
 
-`/home/ubuntu/research_api/mcp_research.py` —— 10 个工具同名暴露为 MCP tools
+`/home/ubuntu/research_api/mcp_research.py` —— 11 个工具同名暴露为 MCP tools
 （`qunzhi_anchor_verify`、`qunzhi_e_review`、`qunzhi_ablation_plan`、`qunzhi_error_detect`、
 `qunzhi_flaws_identify`、`qunzhi_classify_issue`、`qunzhi_lit_classify`、`qunzhi_lit_map`、
-`qunzhi_novelty_check`、`qunzhi_anchor_find`）。
+`qunzhi_novelty_check`、`qunzhi_anchor_find`、`qunzhi_gap_hypothesis`）。
 
 **在 Claude Desktop / Cursor / DSH 等 MCP 客户端里配置**：
 
@@ -168,6 +182,6 @@ curl -s http://127.0.0.1:5030/health
 
 ## 五、一句话的用法
 
-- **别的 AI 工作流**：配 MCP（`qunzhi-research`）→ 直接调 10 个工具；
+- **别的 AI 工作流**：配 MCP（`qunzhi-research`）→ 直接调 11 个工具；
 - **或直接打 HTTP**：`https://qunzhi.team:8443/research/<path>?key=qunzhi2026`；
 - **先看 `/tools` 和 `/meta`** 再决定用它做什么。

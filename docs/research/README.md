@@ -144,3 +144,9 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - [19_每日进展_20261225.md](19_每日进展_20261225.md) — 云端 08:00 cron 正常；阶段 2 关闭；计划 v2
 - [00_计划_20261225_v2.md](00_计划_20261225_v2.md) — 修订后计划（阶段 2 CLOSED；阶段 2′ gap→假设→查新；阶段 3 不开）
 - 数据/脚本：`verifier_dataset/pairwise_matcher.py`、`pairwise_matcher_result.json`
+
+## 十二、阶段 2′ · gap_hypothesis（2026-12-26）
+
+- [20_每日进展_20261226.md](20_每日进展_20261226.md) — `gap_hypothesis` 上线（第 11 个工具）：gap → 假设 → novelty 查新；`生成×其他` n=3 → 2 novel / 1 recombination（27s）
+- `api/README.md` 更新到 11 工具；`api/research_api.py`、`api/mcp_research.py`、`api/gap_hypothesis_test_20261226.json`
+- `00_计划_20261225_v2.md` 补 12-26 状态

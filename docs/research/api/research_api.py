@@ -288,6 +288,8 @@ def tools():
          "desc": "新颖性查重：claim/idea → 908k 论文库检索 prior art → 判 already_done / recombination / novel + 逐字 quote + anchor_ok"},
         {"name": "anchor_find", "endpoint": "POST /anchor/find", "type": "llm",
          "desc": "找引文：claim + 原文 → 逐字引文（≤top_n 条）+ anchor_ok 校验"},
+        {"name": "gap_hypothesis", "endpoint": "POST /gap/hypothesis", "type": "llm+search",
+         "desc": "空白→可证伪假设→查新：给空白格（如 生成×其他）→ n 条 claim_zh/claim_en，每条带 novelty verdict"},
     ], "auth": "?key=qunzhi2026 或 X-API-Key: qunzhi2026"}
 
 
@@ -595,13 +597,11 @@ class AnchorFindReq(BaseModel):
     top_n: int = Field(3, ge=1, le=5)
 
 
-@app.post("/novelty/check")
-def novelty_check(req: NoveltyReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
-    _auth(x_api_key, key)
-    _rate(request.client.host if request.client else "?")
+def _novelty_check_impl(claim: str, context: str = "", top_k: int = 8) -> dict:
+    """novelty_check 的内部实现（供 /novelty/check 与 /gap/hypothesis 复用）"""
     t0 = time.time()
     try:
-        hits = _kb_search(req.claim, req.top_k)
+        hits = _kb_search(claim, top_k)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=502, detail="kb search failed: %s" % e)
     items = hits.get("items") or []
@@ -612,7 +612,7 @@ def novelty_check(req: NoveltyReq, request: Request, x_api_key: Optional[str] = 
         ctx.append({"i": i, "pid": pid, "title": it.get("title") or ti, "year": it.get("year") or yr,
                     "abstract": (ab or "")[:700]})
     prior_txt = "\n".join("[%d] %s (%s)\n%s" % (c["i"], c["title"], c["year"], c["abstract"]) for c in ctx)
-    prompt = NOVELTY_PROMPT % (req.claim[:2000], (req.context or "（无）")[:500], prior_txt[:16000])
+    prompt = NOVELTY_PROMPT % (claim[:2000], (context or "（无）")[:500], prior_txt[:16000])
     out = _llm(prompt, max_tokens=2000, temperature=0.0, timeout=600)
     obj = parse_json(out) or {}
     verdict = str(obj.get("verdict") or "unclear")
@@ -630,9 +630,16 @@ def novelty_check(req: NoveltyReq, request: Request, x_api_key: Optional[str] = 
         pr.append({"i": i, "pid": c["pid"], "title": c["title"], "year": c["year"],
                    "relation": str(p.get("relation") or ""), "quote": q[:300],
                    "anchor_ok": bool(nz(q) and nz(q) in nz(c["abstract"])), "why": str(p.get("why") or "")[:120]})
-    return {"ok": True, "claim": req.claim[:500], "verdict": verdict, "summary": summary,
-            "prior_art": pr, "n_retrieved": len(items), "search_query": req.claim[:200],
+    return {"ok": True, "claim": claim[:500], "verdict": verdict, "summary": summary,
+            "prior_art": pr, "n_retrieved": len(items), "search_query": claim[:200],
             "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+@app.post("/novelty/check")
+def novelty_check(req: NoveltyReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    return _novelty_check_impl(req.claim, req.context, req.top_k)
 
 
 def _run_anchor_find(claim: str, text: str, top_n: int = 3):
@@ -660,6 +667,77 @@ def anchor_find(req: AnchorFindReq, request: Request, x_api_key: Optional[str] =
     qs = _run_anchor_find(req.claim, text, req.top_n)
     return {"ok": True, "quotes": qs, "n": len(qs),
             "anchor_rate": round(sum(1 for x in qs if x["anchor_ok"]) / max(1, len(qs)), 3),
+            "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+# ================================================ gap -> hypothesis -> novelty (2026-12-26)
+GAP_HYP_PROMPT = """你是科研选题助手。领域：自动化论文评审 / 审稿质量（基于 640 篇审稿质量文献构建的 5×5 地图：任务 × 方法）。
+
+现在给你一个「空白格」：
+- 任务：%s
+- 方法：%s
+- 该格论文数：%s（全图 642 篇）
+%s
+
+请提出 %d 条**具体的、可证伪的研究假设 / 想法**，要求：
+- 落在该空白格（任务×方法）
+- 每条给 claim_zh（一句中文假设）+ claim_en（一句英文 claim，用于查新）
+- 具体、可检验，不要泛泛而谈（"研究…"不算）
+- 不要重复已有常识
+
+只输出严格 JSON 数组（不要解释）：
+[{"id":1,"claim_zh":"...","claim_en":"..."}]"""
+
+
+class GapHypReq(BaseModel):
+    gap: str = Field(..., description="空白格，如 '生成×其他'（任务×方法）；也可是自由文本")
+    n: int = Field(5, ge=1, le=10)
+    context: str = ""
+    check_novelty: bool = True
+    top_k: int = Field(8, ge=3, le=12)
+
+
+@app.post("/gap/hypothesis")
+def gap_hypothesis(req: GapHypReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    task, method, cnt_s, info = req.gap, "", "未知", ""
+    try:
+        mp = json.load(open(os.path.join(ROOT, "lit_map.json"), encoding="utf-8"))
+        parts = re.split(r"[×xX*]", req.gap)
+        if len(parts) == 2:
+            task, method = parts[0].strip(), parts[1].strip()
+            to = mp.get("task_order") or []; mo = mp.get("method_order") or []
+            if task in to and method in mo:
+                ti = to.index(task); mi = mo.index(method)
+                cnt_s = str(mp["matrix"][ti][mi])
+                same_t = [m for m in mo if mp["matrix"][ti][mo.index(m)] > 0]
+                same_m = [t for t in to if mp["matrix"][to.index(t)][mi] > 0]
+                info = "- 同任务的其他方法：%s\n- 同方法的其他任务：%s" % ("、".join(same_t) or "无", "、".join(same_m) or "无")
+    except Exception:
+        pass
+    prompt = GAP_HYP_PROMPT % (task, method or "—", cnt_s, info, req.n)
+    out = _llm(prompt, max_tokens=3000, temperature=0.7, timeout=300)
+    arr = parse_json(out)
+    if not isinstance(arr, list):
+        arr = []
+    hyps = []
+    for h in arr[: req.n]:
+        if not isinstance(h, dict):
+            continue
+        hyps.append({"id": len(hyps) + 1, "claim_zh": str(h.get("claim_zh") or "")[:500],
+                     "claim_en": str(h.get("claim_en") or "")[:500]})
+    if req.check_novelty:
+        for h in hyps:
+            claim = h.get("claim_en") or h.get("claim_zh")
+            try:
+                nv = _novelty_check_impl(claim, "proposed hypothesis from gap: " + req.gap, req.top_k)
+            except Exception as e:  # noqa: BLE001
+                nv = {"verdict": "error", "summary": str(e)[:200], "prior_art": []}
+            h["novelty"] = {"verdict": nv.get("verdict"), "summary": nv.get("summary"),
+                            "prior_art": nv.get("prior_art"), "n_retrieved": nv.get("n_retrieved")}
+    return {"ok": True, "gap": req.gap, "count": cnt_s, "n": len(hyps), "hypotheses": hyps,
             "elapsed_ms": int((time.time() - t0) * 1000)}
 
 

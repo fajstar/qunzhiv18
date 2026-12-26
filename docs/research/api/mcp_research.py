@@ -75,6 +75,13 @@ TOOLS = [
          "claim": {"type": "string"}, "text": {"type": "string"},
          "top_n": {"type": "integer", "default": 3}},
          "required": ["claim", "text"]}},
+    {"name": "qunzhi_gap_hypothesis",
+     "description": "空白→假设→查新：给空白格（如 生成×其他）→ n 条可证伪假设（claim_zh/claim_en）+ 每条 novelty verdict。",
+     "inputSchema": {"type": "object", "properties": {
+         "gap": {"type": "string", "description": "如 生成×其他"},
+         "n": {"type": "integer", "default": 5},
+         "check_novelty": {"type": "boolean", "default": True}},
+         "required": ["gap"]}},
 ]
 
 
@@ -134,6 +141,11 @@ def call_tool(name: str, args: dict) -> dict:
         d = http_json("/anchor/find", {"claim": str(args.get("claim", "")),
                                        "text": str(args.get("text", "")),
                                        "top_n": int(args.get("top_n") or 3)}, timeout=900)
+        return _txt(d)
+    if name == "qunzhi_gap_hypothesis":
+        d = http_json("/gap/hypothesis", {"gap": str(args.get("gap", "")),
+                                          "n": int(args.get("n") or 5),
+                                          "check_novelty": bool(args.get("check_novelty", True))}, timeout=1800)
         return _txt(d)
     raise ValueError(f"unknown tool: {name}")
 
