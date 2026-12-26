@@ -9,7 +9,7 @@
 - **限速**：LLM 类接口 12 次/分钟/IP（`RESEARCH_LLM_PER_MIN`）；`/anchor/verify`、`/lit/*` 不限
 - **文档**：`GET /research/tools`（工具清单）、`GET /research/meta`（边界/可信度说明）
 
-## 一、11 个工具
+## 一、12 个工具
 
 | 工具 | 端点 | 类型 | 一句话 |
 |---|---|---|---|
@@ -24,6 +24,7 @@
 | `novelty_check` | `POST /novelty/check` | LLM+检索 | **新颖性查重**：claim/idea → 908k 库检索 prior art → 判 already_done / recombination / novel / unclear + 逐字 quote + anchor_ok |
 | `anchor_find` | `POST /anchor/find` | LLM | **找引文**：claim + 原文 → 逐字引文（≤top_n 条）+ anchor_ok 校验 |
 | `gap_hypothesis` | `POST /gap/hypothesis` | LLM+检索 | **空白→假设→查新**：给空白格（如 生成×其他）→ n 条可证伪假设（claim_zh/claim_en）+ 每条 novelty verdict |
+| `hypothesis_review` | `POST /hypothesis/review` | LLM | **假设推理审稿**：给一条假设 → verdict(sound/weak/flawed) + ≤3 条 issues + min_test（最小实验）|
 
 ### 1.1 anchor_verify（确定性）
 
@@ -129,12 +130,27 @@ curl -s -X POST "https://qunzhi.team:8443/research/gap/hypothesis?key=qunzhi2026
 - gap 形如 `任务×方法`（会去 lit_map 查该格计数、邻近格）；`check_novelty=false` 可只生成不查新；`n` 1–10。
 - 实测：`生成×其他` n=3 → 27s，2 novel / 1 recombination。
 
+
+### 1.12 hypothesis_review（2026-12-26 晚加）—— 假设的「推理审稿」
+
+**用途**：`gap_hypothesis` 生成的假设，过一遍 E 类口径的推理审稿（可检验性/假设/过强断言/定义不清/设置）。
+
+```bash
+curl -s -X POST "https://qunzhi.team:8443/research/hypothesis/review?key=qunzhi2026" \
+  -H "Content-Type: application/json" \
+  -d '{"claim":"（假设中文）","claim_en":"…","gap":"生成×其他"}'
+```
+→ `{"verdict":"sound|weak|flawed","issues":[{"type":"definition","claim":"…","why":"…","check":"…"}],"min_test":"≤80字：最小实验"}`
+
+- `gap_hypothesis` 的 `review` 参数（**默认 true**）→ 每条假设自动带 `review` 字段；`review=false` 可跳过。
+- 实测：`生成×其他` n=2 → 24.6s，2 条都是 `novelty=recombination` + `review=weak`（各 3 条 issues + min_test）。
+
 ## 二、MCP 插件（stdio）
 
-`/home/ubuntu/research_api/mcp_research.py` —— 11 个工具同名暴露为 MCP tools
+`/home/ubuntu/research_api/mcp_research.py` —— 12 个工具同名暴露为 MCP tools
 （`qunzhi_anchor_verify`、`qunzhi_e_review`、`qunzhi_ablation_plan`、`qunzhi_error_detect`、
 `qunzhi_flaws_identify`、`qunzhi_classify_issue`、`qunzhi_lit_classify`、`qunzhi_lit_map`、
-`qunzhi_novelty_check`、`qunzhi_anchor_find`、`qunzhi_gap_hypothesis`）。
+`qunzhi_novelty_check`、`qunzhi_anchor_find`、`qunzhi_gap_hypothesis`、`qunzhi_hypothesis_review`）。
 
 **在 Claude Desktop / Cursor / DSH 等 MCP 客户端里配置**：
 
@@ -182,6 +198,6 @@ curl -s http://127.0.0.1:5030/health
 
 ## 五、一句话的用法
 
-- **别的 AI 工作流**：配 MCP（`qunzhi-research`）→ 直接调 11 个工具；
+- **别的 AI 工作流**：配 MCP（`qunzhi-research`）→ 直接调 12 个工具；
 - **或直接打 HTTP**：`https://qunzhi.team:8443/research/<path>?key=qunzhi2026`；
 - **先看 `/tools` 和 `/meta`** 再决定用它做什么。

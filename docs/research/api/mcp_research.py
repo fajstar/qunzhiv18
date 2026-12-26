@@ -76,12 +76,19 @@ TOOLS = [
          "top_n": {"type": "integer", "default": 3}},
          "required": ["claim", "text"]}},
     {"name": "qunzhi_gap_hypothesis",
-     "description": "空白→假设→查新：给空白格（如 生成×其他）→ n 条可证伪假设（claim_zh/claim_en）+ 每条 novelty verdict。",
+     "description": "空白→假设→审→查新：给空白格（如 生成×其他）→ n 条可证伪假设（claim_zh/claim_en）+ 每条 novelty verdict + review（推理审稿）。",
      "inputSchema": {"type": "object", "properties": {
          "gap": {"type": "string", "description": "如 生成×其他"},
          "n": {"type": "integer", "default": 5},
-         "check_novelty": {"type": "boolean", "default": True}},
+         "check_novelty": {"type": "boolean", "default": True},
+         "review": {"type": "boolean", "default": True}},
          "required": ["gap"]}},
+    {"name": "qunzhi_hypothesis_review",
+     "description": "假设推理审稿：给一条假设 → verdict(sound/weak/flawed) + ≤3 条 issues + min_test（最小实验）。",
+     "inputSchema": {"type": "object", "properties": {
+         "claim": {"type": "string"}, "claim_en": {"type": "string"},
+         "gap": {"type": "string"}},
+         "required": ["claim"]}},
 ]
 
 
@@ -145,7 +152,13 @@ def call_tool(name: str, args: dict) -> dict:
     if name == "qunzhi_gap_hypothesis":
         d = http_json("/gap/hypothesis", {"gap": str(args.get("gap", "")),
                                           "n": int(args.get("n") or 5),
-                                          "check_novelty": bool(args.get("check_novelty", True))}, timeout=1800)
+                                          "check_novelty": bool(args.get("check_novelty", True)),
+                                          "review": bool(args.get("review", True))}, timeout=1800)
+        return _txt(d)
+    if name == "qunzhi_hypothesis_review":
+        d = http_json("/hypothesis/review", {"claim": str(args.get("claim", "")),
+                                             "claim_en": str(args.get("claim_en", "")),
+                                             "gap": str(args.get("gap", ""))}, timeout=600)
         return _txt(d)
     raise ValueError(f"unknown tool: {name}")
 

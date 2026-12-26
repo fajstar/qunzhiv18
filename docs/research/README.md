@@ -150,3 +150,10 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - [20_每日进展_20261226.md](20_每日进展_20261226.md) — `gap_hypothesis` 上线（第 11 个工具）：gap → 假设 → novelty 查新；`生成×其他` n=3 → 2 novel / 1 recombination（27s）
 - `api/README.md` 更新到 11 工具；`api/research_api.py`、`api/mcp_research.py`、`api/gap_hypothesis_test_20261226.json`
 - `00_计划_20261225_v2.md` 补 12-26 状态
+
+## 十三、阶段 2′ · hypothesis_review（2026-12-26 22:00）
+
+- [21_子项目_hypothesis_review_20261226.md](21_子项目_hypothesis_review_20261226.md) — 第 12 个工具 `POST /hypothesis/review`（假设推理审稿）；`gap_hypothesis` 默认 review=true → gap→假设→审→查新 全链
+- 实测 `生成×其他` n=2 → 24.6s → 2 条 recombination + weak（各 3 issues + min_test）
+- `api/README.md` 更新到 12 工具；`api/gap_hypothesis_review_test_20261226.json`
+- [20_每日进展_20261226.md](20_每日进展_20261226.md) 补 22:00 轮

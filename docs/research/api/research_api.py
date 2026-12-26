@@ -289,7 +289,9 @@ def tools():
         {"name": "anchor_find", "endpoint": "POST /anchor/find", "type": "llm",
          "desc": "找引文：claim + 原文 → 逐字引文（≤top_n 条）+ anchor_ok 校验"},
         {"name": "gap_hypothesis", "endpoint": "POST /gap/hypothesis", "type": "llm+search",
-         "desc": "空白→可证伪假设→查新：给空白格（如 生成×其他）→ n 条 claim_zh/claim_en，每条带 novelty verdict"},
+         "desc": "空白→可证伪假设→审→查新：给空白格（如 生成×其他）→ n 条 claim_zh/claim_en，每条带 novelty verdict + review（推理审稿）"},
+        {"name": "hypothesis_review", "endpoint": "POST /hypothesis/review", "type": "llm",
+         "desc": "假设推理审稿：给一条假设 → verdict(sound/weak/flawed) + ≤3 条 issues + min_test（最小实验）"},
     ], "auth": "?key=qunzhi2026 或 X-API-Key: qunzhi2026"}
 
 
@@ -694,6 +696,7 @@ class GapHypReq(BaseModel):
     n: int = Field(5, ge=1, le=10)
     context: str = ""
     check_novelty: bool = True
+    review: bool = Field(True, description="每条假设跑「推理审稿」hypothesis/review（E 类口径）")
     top_k: int = Field(8, ge=3, le=12)
 
 
@@ -737,8 +740,61 @@ def gap_hypothesis(req: GapHypReq, request: Request, x_api_key: Optional[str] = 
                 nv = {"verdict": "error", "summary": str(e)[:200], "prior_art": []}
             h["novelty"] = {"verdict": nv.get("verdict"), "summary": nv.get("summary"),
                             "prior_art": nv.get("prior_art"), "n_retrieved": nv.get("n_retrieved")}
+    if req.review:
+        for h in hyps:
+            try:
+                h["review"] = _review_hypothesis(h.get("claim_zh") or "", h.get("claim_en") or "", req.gap)
+            except Exception as e:  # noqa: BLE001
+                h["review"] = {"verdict": "error", "issues": [], "min_test": "", "err": str(e)[:200]}
     return {"ok": True, "gap": req.gap, "count": cnt_s, "n": len(hyps), "hypotheses": hyps,
             "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+# ================================================ hypothesis review (2026-12-26 晚)
+HYP_REVIEW_PROMPT = """你是严谨的审稿人，负责审查一条「研究假设 / 想法」是否站得住（推理型审稿，E 类口径）。
+
+【领域】自动化论文评审 / 审稿质量
+【来自空白格】%s
+【假设（中文）】%s
+【假设（英文）】%s
+
+请做「推理审稿」，只输出严格 JSON（不要解释）：
+{"verdict":"sound|weak|flawed","issues":[{"type":"assumption|overclaim|logic_gap|definition|setting","claim":"≤40字中文问题","why":"≤80字","check":"≤60字要补什么"}],"min_test":"≤80字：验证它的最小实验/数据"}
+
+规则：
+- verdict: sound=站得住且可检验；weak=有道理但缺关键论证/操作化；flawed=有硬伤
+- issues 最多 3 条，按重要性排序；没有就空数组
+- 只报推理 / 可检验性层面的问题（不是文字、不是缺引用）
+- min_test 要具体（用什么数据 / 对照 / 指标）
+"""
+
+
+class HypReviewReq(BaseModel):
+    claim: str = Field(..., description="假设（中文）")
+    claim_en: str = ""
+    gap: str = ""
+
+
+def _review_hypothesis(claim: str, claim_en: str = "", gap: str = "") -> dict:
+    prompt = HYP_REVIEW_PROMPT % ((gap or "—")[:200], claim[:800], (claim_en or "—")[:800])
+    out = _llm(prompt, max_tokens=1200, temperature=0.0, timeout=300)
+    obj = parse_json(out) or {}
+    iss = []
+    for x in (obj.get("issues") or [])[:3]:
+        if isinstance(x, dict):
+            iss.append({"type": str(x.get("type") or "")[:30], "claim": str(x.get("claim") or "")[:120],
+                        "why": str(x.get("why") or "")[:200], "check": str(x.get("check") or "")[:160]})
+    return {"verdict": str(obj.get("verdict") or "unclear")[:20], "issues": iss,
+            "min_test": str(obj.get("min_test") or "")[:300]}
+
+
+@app.post("/hypothesis/review")
+def hypothesis_review(req: HypReviewReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    r = _review_hypothesis(req.claim, req.claim_en, req.gap)
+    return {"ok": True, **r, "elapsed_ms": int((time.time() - t0) * 1000)}
 
 
 if __name__ == "__main__":
