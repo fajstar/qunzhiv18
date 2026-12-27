@@ -157,3 +157,9 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - 实测 `生成×其他` n=2 → 24.6s → 2 条 recombination + weak（各 3 issues + min_test）
 - `api/README.md` 更新到 12 工具；`api/gap_hypothesis_review_test_20261226.json`
 - [20_每日进展_20261226.md](20_每日进展_20261226.md) 补 22:00 轮
+
+## 十四、阶段 2′ · 全链 demo（2026-12-27）
+
+- [22_demo_20261227_gap_to_hypothesis.md](22_demo_20261227_gap_to_hypothesis.md) — 空白格「生成×其他」→ 5 条假设 → 5 次审 → 5 次查新（75.1s）：novel 2 / recombination 3；review 5/5 weak；15 条 issue；prior anchor 15/16
+- [23_每日进展_20261227.md](23_每日进展_20261227.md)
+- `api/demo_20261227_data.json`、`api/demo_run_1227.py`
