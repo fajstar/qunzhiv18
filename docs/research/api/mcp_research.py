@@ -89,6 +89,12 @@ TOOLS = [
          "claim": {"type": "string"}, "claim_en": {"type": "string"},
          "gap": {"type": "string"}},
          "required": ["claim"]}},
+    {"name": "qunzhi_hypothesis_revise",
+     "description": "假设修订：给假设 + 审稿 issues → 修订版 claim_zh/claim_en + changes。",
+     "inputSchema": {"type": "object", "properties": {
+         "claim": {"type": "string"}, "claim_en": {"type": "string"},
+         "gap": {"type": "string"}, "issues": {"type": "array", "items": {"type": "object"}}},
+         "required": ["claim"]}},
 ]
 
 
@@ -159,6 +165,12 @@ def call_tool(name: str, args: dict) -> dict:
         d = http_json("/hypothesis/review", {"claim": str(args.get("claim", "")),
                                              "claim_en": str(args.get("claim_en", "")),
                                              "gap": str(args.get("gap", ""))}, timeout=600)
+        return _txt(d)
+    if name == "qunzhi_hypothesis_revise":
+        d = http_json("/hypothesis/revise", {"claim": str(args.get("claim", "")),
+                                             "claim_en": str(args.get("claim_en", "")),
+                                             "gap": str(args.get("gap", "")),
+                                             "issues": args.get("issues") or []}, timeout=600)
         return _txt(d)
     raise ValueError(f"unknown tool: {name}")
 

@@ -163,3 +163,9 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - [22_demo_20261227_gap_to_hypothesis.md](22_demo_20261227_gap_to_hypothesis.md) — 空白格「生成×其他」→ 5 条假设 → 5 次审 → 5 次查新（75.1s）：novel 2 / recombination 3；review 5/5 weak；15 条 issue；prior anchor 15/16
 - [23_每日进展_20261227.md](23_每日进展_20261227.md)
 - `api/demo_20261227_data.json`、`api/demo_run_1227.py`
+
+## 十五、阶段 2′ · revision 实验（2026-12-28）
+
+- [24_子项目_revision_20261228.md](24_子项目_revision_20261228.md) — 第 13 个工具 `POST /hypothesis/revise`；weak issues 回灌 → 再 review → 两轮 5/5 仍全 weak；假设越改越长（~85→~240字）；3/5 查新 recombination→novel（变窄，不可读作变好）
+- 结论：revision 不收敛 → `review.verdict` 不能当优化目标（移动球门）→ 不无脑闭环的又一实证
+- [25_每日进展_20261228.md](25_每日进展_20261228.md)；`api/revision_20261228_data.json`、脚本、README 13 工具

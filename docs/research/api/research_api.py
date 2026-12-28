@@ -292,6 +292,8 @@ def tools():
          "desc": "空白→可证伪假设→审→查新：给空白格（如 生成×其他）→ n 条 claim_zh/claim_en，每条带 novelty verdict + review（推理审稿）"},
         {"name": "hypothesis_review", "endpoint": "POST /hypothesis/review", "type": "llm",
          "desc": "假设推理审稿：给一条假设 → verdict(sound/weak/flawed) + ≤3 条 issues + min_test（最小实验）"},
+        {"name": "hypothesis_revise", "endpoint": "POST /hypothesis/revise", "type": "llm",
+         "desc": "假设修订：给假设 + 审稿 issues → 修订版 claim_zh/claim_en + changes（改了什么）"},
     ], "auth": "?key=qunzhi2026 或 X-API-Key: qunzhi2026"}
 
 
@@ -794,6 +796,56 @@ def hypothesis_review(req: HypReviewReq, request: Request, x_api_key: Optional[s
     _rate(request.client.host if request.client else "?")
     t0 = time.time()
     r = _review_hypothesis(req.claim, req.claim_en, req.gap)
+    return {"ok": True, **r, "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+# ================================================ hypothesis revise (2026-12-28)
+REVISE_PROMPT = """你是科研选题助手。下面是一条「研究假设」和审稿人对它的推理审稿意见（issues）。
+请根据这些意见**修改这条假设**（revision），让它更站得住、更可检验。
+
+【来自空白格】%s
+【原假设（中文）】%s
+【原假设（英文）】%s
+
+【审稿意见】
+%s
+
+请输出严格 JSON（不要解释）：
+{"claim_zh":"修订后的中文假设","claim_en":"修订后的英文假设","changes":"≤120字：改了什么 / 哪些没改及原因"}
+
+要求：逐条回应 issue（补操作化定义、机制论证、阈值依据、对照设置）；保持一句可证伪的陈述。
+"""
+
+
+class HypReviseReq(BaseModel):
+    claim: str = Field(..., description="原假设（中文）")
+    claim_en: str = ""
+    gap: str = ""
+    issues: List[Any] = Field(default_factory=list, description="review 返回的 issues（dict 或 str 都行）")
+
+
+def _revise_hypothesis(claim: str, claim_en: str = "", gap: str = "", issues=None) -> dict:
+    lines = []
+    for it in (issues or [])[:5]:
+        if isinstance(it, dict):
+            lines.append("- [%s] %s | 为什么: %s | 要补: %s" % (it.get("type", ""), it.get("claim", ""), it.get("why", ""), it.get("check", "")))
+        else:
+            lines.append("- " + str(it)[:200])
+    fb = "\n".join(lines)[:2000] or "（无）"
+    prompt = REVISE_PROMPT % ((gap or "—")[:200], claim[:800], (claim_en or "—")[:800], fb)
+    out = _llm(prompt, max_tokens=900, temperature=0.0, timeout=300)
+    obj = parse_json(out) or {}
+    return {"claim_zh": str(obj.get("claim_zh") or claim)[:800],
+            "claim_en": str(obj.get("claim_en") or claim_en)[:800],
+            "changes": str(obj.get("changes") or "")[:400]}
+
+
+@app.post("/hypothesis/revise")
+def hypothesis_revise(req: HypReviseReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    r = _revise_hypothesis(req.claim, req.claim_en, req.gap, req.issues)
     return {"ok": True, **r, "elapsed_ms": int((time.time() - t0) * 1000)}
 
 
