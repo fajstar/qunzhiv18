@@ -307,6 +307,7 @@ def meta():
             "flaws_identify: FLAWS 67 篇 hit 40.3%、锚定 92.2%（接近 GPT-5 39.1%@k=10）。",
             "classify_issue: 9 类 codebook 是 LLM 口径（人工 IAA κ=0.793，30 条）。",
             "lit_classify / lit_map: 4,716 条 LLM 标签训练，CV macroF1 .677/.699；审稿相关抽样 precision 95%。",
+            "hypothesis_review / hypothesis_revise: verdict 是同一 deepseek 自审 —— 两轮 revision 5/5 仍 weak（移动球门）→ 只读 issues + min_test，别用 verdict 当优化目标。",
         ],
         "anchor": "所有 LLM 输出的 quote 都会做逐字锚定校验（空白归一化后 substring）。",
     }
@@ -787,7 +788,8 @@ def _review_hypothesis(claim: str, claim_en: str = "", gap: str = "") -> dict:
             iss.append({"type": str(x.get("type") or "")[:30], "claim": str(x.get("claim") or "")[:120],
                         "why": str(x.get("why") or "")[:200], "check": str(x.get("check") or "")[:160]})
     return {"verdict": str(obj.get("verdict") or "unclear")[:20], "issues": iss,
-            "min_test": str(obj.get("min_test") or "")[:300]}
+            "min_test": str(obj.get("min_test") or "")[:300],
+            "verdict_note": "研究预览：同一模型自审；两轮 revision 5/5 仍 weak → verdict 不宜当优化目标，请看 issues + min_test"}
 
 
 @app.post("/hypothesis/review")

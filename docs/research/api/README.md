@@ -145,6 +145,7 @@ curl -s -X POST "https://qunzhi.team:8443/research/hypothesis/review?key=qunzhi2
 
 - `gap_hypothesis` 的 `review` 参数（**默认 true**）→ 每条假设自动带 `review` 字段；`review=false` 可跳过。
 - 实测：`生成×其他` n=2 → 24.6s，2 条都是 `novelty=recombination` + `review=weak`（各 3 条 issues + min_test）。
+- ⚠️ **verdict 不可靠**：同一 deepseek 自审；两轮 revision 5/5 仍 weak（移动球门）→ 看 `issues` + `min_test`，别用 verdict 当优化目标。返回里有 `verdict_note` 说明。
 
 
 ### 1.13 hypothesis_revise（2026-12-28 加）—— 把 weak issues 回灌成修订版

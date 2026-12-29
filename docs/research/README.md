@@ -169,3 +169,9 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - [24_子项目_revision_20261228.md](24_子项目_revision_20261228.md) — 第 13 个工具 `POST /hypothesis/revise`；weak issues 回灌 → 再 review → 两轮 5/5 仍全 weak；假设越改越长（~85→~240字）；3/5 查新 recombination→novel（变窄，不可读作变好）
 - 结论：revision 不收敛 → `review.verdict` 不能当优化目标（移动球门）→ 不无脑闭环的又一实证
 - [25_每日进展_20261228.md](25_每日进展_20261228.md)；`api/revision_20261228_data.json`、脚本、README 13 工具
+
+## 十六、阶段 2′ 总结（2026-12-29）
+
+- [26_阶段2prime_总结_20261229.md](26_阶段2prime_总结_20261229.md) — 阶段 2′ 全貌：2 个 A 格 → 10 条候选假设（novel 5 / recomb 5），review 10/10 weak，issues 30 条，prior anchor 27/28
+- [27_每日进展_20261229.md](27_每日进展_20261229.md) — 资源×LLM ×5（65.0s, novel 3）+ verdict caveat 进 API
+- `api/demo_20261229_data.json`、`api/demo_run_1229.py`；`00_计划_20261225_v2.md` 加 v3 修订
