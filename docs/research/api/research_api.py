@@ -294,6 +294,8 @@ def tools():
          "desc": "假设推理审稿：给一条假设 → verdict(sound/weak/flawed) + ≤3 条 issues + min_test（最小实验）"},
         {"name": "hypothesis_revise", "endpoint": "POST /hypothesis/revise", "type": "llm",
          "desc": "假设修订：给假设 + 审稿 issues → 修订版 claim_zh/claim_en + changes（改了什么）"},
+        {"name": "gap_extract", "endpoint": "POST /gap/extract", "type": "llm",
+         "desc": "从论文全文的 limitations / future work 抽「作者自述 gap」（gap_zh + 逐字 quote + kind + anchor_ok）"},
     ], "auth": "?key=qunzhi2026 或 X-API-Key: qunzhi2026"}
 
 
@@ -849,6 +851,78 @@ def hypothesis_revise(req: HypReviseReq, request: Request, x_api_key: Optional[s
     t0 = time.time()
     r = _revise_hypothesis(req.claim, req.claim_en, req.gap, req.issues)
     return {"ok": True, **r, "elapsed_ms": int((time.time() - t0) * 1000)}
+
+
+# ================================================ gap extract (2026-12-30)
+GAP_EXTRACT_PROMPT = """你是文献分析员。下面给一篇论文的标题，以及从全文中摘出的「limitations / future work」相关片段。
+请从**作者自己写的** limitations / future work / open questions 里，抽出「研究空白 / 开放问题」候选。
+
+每条给：
+- gap_zh: ≤60字中文（这条空白/开放问题是什么）
+- quote: 从【片段】中**原样复制**的英文逐字片段（≤200字符）
+- kind: "limitation" | "future_work" | "open_question"
+
+【quote 的硬要求】必须与片段逐字一致：
+- 不得改写、不得删词、不得调换词序、不得改标点/大小写、不得加省略号；
+- 只能从片段里选一小段连续的原文（可以从词的中间开始/结束，但不能拼接不连续的句子）；
+- 程序会把 quote 和原文做子串校验；对不上就作废（anchor_ok=false）；
+- 如果找不到合适的原句，宁可不写这条。
+
+其它规则：
+- 只抽作者自己明确写的（不要你自己推断）；不要抽 "we will release code" 这类；
+- 最多 %d 条，按重要性排序；
+- 只输出严格 JSON（不要解释）：{"gaps":[{"gap_zh":"...","quote":"...","kind":"..."}]}
+
+【标题】%s
+
+【片段】
+%s
+"""
+
+_GAP_KW = re.compile(r"(?i)limitation|future work|future direction|open question|open problem")
+
+
+def _gap_extract_excerpts(text: str, limit: int = 12000) -> str:
+    """从全文里摘 limitations / future-work 附近片段（最多 3 段）+ 结尾"""
+    chunks = []
+    for m in _GAP_KW.finditer(text):
+        s = max(0, m.start() - 300)
+        e = min(len(text), m.start() + 2500)
+        chunks.append(text[s:e])
+        if len(chunks) >= 3:
+            break
+    if not chunks:
+        chunks.append(text[-8000:])
+    else:
+        chunks.append(text[-2500:])
+    return "\n\n[…]\n\n".join(chunks)[:limit]
+
+
+class GapExtractReq(BaseModel):
+    text: str = Field(..., description="论文全文（截前 60000 字符）")
+    title: str = ""
+    max_gaps: int = Field(4, ge=1, le=8)
+
+
+@app.post("/gap/extract")
+def gap_extract(req: GapExtractReq, request: Request, x_api_key: Optional[str] = Header(None), key: Optional[str] = Query(None)):
+    _auth(x_api_key, key)
+    _rate(request.client.host if request.client else "?")
+    t0 = time.time()
+    text = req.text[:60000]
+    ex = _gap_extract_excerpts(text)
+    prompt = GAP_EXTRACT_PROMPT % (req.max_gaps, (req.title or "—")[:200], ex[:12000])
+    out = _llm(prompt, max_tokens=1500, temperature=0.0, timeout=300)
+    obj = parse_json(out) or {}
+    gaps = []
+    for g in (obj.get("gaps") or [])[: req.max_gaps]:
+        if not isinstance(g, dict):
+            continue
+        q = str(g.get("quote") or "")
+        gaps.append({"gap_zh": str(g.get("gap_zh") or "")[:200], "quote": q[:400],
+                     "kind": str(g.get("kind") or "")[:30],
+                     "anchor_ok": bool(nz(q) and nz(q) in nz(text))})
+    return {"ok": True, "gaps": gaps, "n": len(gaps), "elapsed_ms": int((time.time() - t0) * 1000)}
 
 
 if __name__ == "__main__":

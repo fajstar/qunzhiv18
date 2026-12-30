@@ -95,6 +95,12 @@ TOOLS = [
          "claim": {"type": "string"}, "claim_en": {"type": "string"},
          "gap": {"type": "string"}, "issues": {"type": "array", "items": {"type": "object"}}},
          "required": ["claim"]}},
+    {"name": "qunzhi_gap_extract",
+     "description": "从论文全文的 limitations / future work 抽「作者自述 gap」：gap_zh + 逐字 quote + kind + anchor_ok。",
+     "inputSchema": {"type": "object", "properties": {
+         "text": {"type": "string", "description": "论文全文"},
+         "title": {"type": "string"}, "max_gaps": {"type": "integer", "default": 4}},
+         "required": ["text"]}},
 ]
 
 
@@ -171,6 +177,11 @@ def call_tool(name: str, args: dict) -> dict:
                                              "claim_en": str(args.get("claim_en", "")),
                                              "gap": str(args.get("gap", "")),
                                              "issues": args.get("issues") or []}, timeout=600)
+        return _txt(d)
+    if name == "qunzhi_gap_extract":
+        d = http_json("/gap/extract", {"text": str(args.get("text", "")),
+                                       "title": str(args.get("title", "")),
+                                       "max_gaps": int(args.get("max_gaps") or 4)}, timeout=900)
         return _txt(d)
     raise ValueError(f"unknown tool: {name}")
 

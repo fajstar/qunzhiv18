@@ -175,3 +175,9 @@ n=30、覆盖 6/9 类 —— 这是「给定 codebook 的可复现性检查」�
 - [26_阶段2prime_总结_20261229.md](26_阶段2prime_总结_20261229.md) — 阶段 2′ 全貌：2 个 A 格 → 10 条候选假设（novel 5 / recomb 5），review 10/10 weak，issues 30 条，prior anchor 27/28
 - [27_每日进展_20261229.md](27_每日进展_20261229.md) — 资源×LLM ×5（65.0s, novel 3）+ verdict caveat 进 API
 - `api/demo_20261229_data.json`、`api/demo_run_1229.py`；`00_计划_20261225_v2.md` 加 v3 修订
+
+## 十七、空白来源 2 · gap_extract（2026-12-30）
+
+- [28_子项目_空白来源2_limitations_20261230.md](28_子项目_空白来源2_limitations_20261230.md) — 第 14 个工具 `POST /gap/extract`：30 篇全文 → 97 条作者自述 gap（limitation 64 / future_work 21 / open_question 12）；anchor 84/97 = 86.6%（prompt v1 67.7% → v2 86.6%）
+- [29_每日进展_20261230.md](29_每日进展_20261230.md) — 桥接：作者 limitation → gap_hypothesis（n=2, 40s, 2 假设 novel+weak）
+- `api/gap_extract_20261230_v2_data.json`、`api/gap_extract_batch_1230.py`、`api/gap_extract_bridge_1230.py`
